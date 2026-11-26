@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EcoMapeia - Feira de Santana (Pré-Banca TCC)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0f172a;
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Moldura Smartphone Responsiva */
+    .phone-frame {
+      width: 390px;
+      height: min(844px, 95vh);
+      background: #f8fafc;
+      border-radius: 38px;
+      border: 8px solid #1e293b;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.65);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.25s ease;
+    }
+
+    .phone-frame.projector-mode {
+      width: 96vw;
+      height: 94vh;
+      border-radius: 20px;
+      border-width: 4px;
+    }
+
+    @media (max-width: 480px) {
+      .phone-frame {
+        width: 100vw;
+        height: 100dvh;
+        border-radius: 0;
+        border: none;
+      }
+    }
+
+    /* Mapa Interativo */
+    #map-viewport {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background: #e5e7eb;
+      touch-action: none;
+      cursor: grab;
+    }
+    #map-viewport:active { cursor: grabbing; }
+
+    #map-canvas-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1000px;
+      height: 1000px;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    /* Animações */
+    @keyframes pulseAlert {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.18); }
+    }
+    .badge-alert-pulse {
+      animation: pulseAlert 1s infinite ease-in-out;
+    }
+
+    @keyframes pinBounce {
+      0%, 100% { transform: translate(-50%, -100%); }
+      50% { transform: translate(-50%, -114%); }
+    }
+    .pin-drop-anim {
+      animation: pinBounce 1.1s infinite ease-in-out;
+    }
+
+    .custom-scroll::-webkit-scrollbar { width: 4px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+  </style>
+</head>
+<body>
+
+  <!-- Controles Externos para Pré-Banca (Desktop) -->
+  <div class="hidden md:flex fixed top-4 right-4 z-50 gap-2">
+    <button onclick="toggleProjectorMode()" id="btn-projector" class="bg-slate-800/90 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-2 rounded-xl border border-slate-600 shadow-lg flex items-center gap-1.5 backdrop-blur">
+      <i class="fa-solid fa-expand text-emerald-400"></i> Modo Projetor
+    </button>
+    <button onclick="resetDemoPresentation()" class="bg-slate-800/90 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-2 rounded-xl border border-slate-600 shadow-lg flex items-center gap-1.5 backdrop-blur">
+      <i class="fa-solid fa-rotate-left text-amber-400"></i> Resetar Demo
+    </button>
+  </div>
+
+  <!-- Toast de Feedback -->
+  <div id="toast-box" class="fixed top-5 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
+    <div id="toast-content" class="bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-2xl border border-slate-700 flex items-center gap-2">
+      <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+      <span id="toast-msg">Mensagem</span>
+    </div>
+  </div>
+
+  <!-- MOLDURA DO APLICATIVO ANDROID -->
+  <div id="app-frame" class="phone-frame">
+
+    <!-- ==================== 1. TELA DE LOGIN ==================== -->
+    <div id="login-screen" class="flex-1 flex flex-col justify-between bg-gradient-to-b from-emerald-900 via-emerald-800 to-slate-900 text-white p-5 overflow-y-auto custom-scroll">
+      
+      <!-- Cabeçalho / Logo -->
+      <div class="text-center pt-2">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shadow-lg mb-2">
+          <i class="fa-solid fa-map-location-dot text-2xl text-emerald-300"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight">EcoMapeia</h1>
+        <p class="text-[11px] text-emerald-200/90 font-medium">Cidadania Digital • Feira de Santana - BA</p>
+      </div>
+
+      <!-- Card de Autenticação -->
+      <div class="bg-white text-slate-800 rounded-3xl p-4 shadow-2xl my-2 space-y-3">
+        
+        <!-- Seletor de Perfil (Sou Usuário vs Sou Empresa) -->
+        <div>
+          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 text-center">Selecione seu perfil de acesso</label>
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200">
+            <button type="button" id="role-btn-user" onclick="selectLoginRole('user')" class="py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-emerald-600 text-white shadow transition">
+              <i class="fa-solid fa-user"></i> Sou Usuário
+            </button>
+            <button type="button" id="role-btn-company" onclick="selectLoginRole('company')" class="py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 text-slate-600 hover:bg-slate-200/70 transition">
+              <i class="fa-solid fa-truck-fast"></i> Sou Empresa
+            </button>
+          </div>
+          <p id="role-helper-text" class="text-[10px] text-center text-slate-500 mt-1">
+            Notifique descartes irregulares e valide pontos próximos.
+          </p>
+        </div>
+
+        <!-- Campos E-mail / Senha -->
+        <form onsubmit="handleEmailLogin(event)" class="space-y-2">
+          <div class="relative">
+            <i class="fa-solid fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="login-email" type="email" required placeholder="E-mail institucional ou pessoal" class="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="login-pass" type="password" required placeholder="Senha" class="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div class="flex justify-between items-center pt-0.5">
+            <button type="button" onclick="fillDemoCredentials()" class="text-[11px] font-semibold text-emerald-700 hover:underline">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Preencher Demo TCC
+            </button>
+            <span class="text-[10px] text-slate-400">OAuth 2.0 / JWT</span>
+          </div>
+          <button type="submit" id="btn-submit-login" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-xs rounded-xl shadow-md transition">
+            ENTRAR COMO USUÁRIO
+          </button>
+        </form>
+
+        <!-- Divisor Social -->
+        <div class="relative flex items-center justify-center my-1">
+          <div class="border-t border-slate-200 w-full"></div>
+          <span class="bg-white px-2 text-[10px] font-semibold text-slate-400 uppercase">ou continue com</span>
+          <div class="border-t border-slate-200 w-full"></div>
+        </div>
+
+        <!-- Botões Google & Facebook -->
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="handleSocialLogin('Google')" class="py-2 px-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 flex items-center justify-center gap-2 shadow-sm transition">
+            <i class="fa-brands fa-google text-red-500"></i> Google
+          </button>
+          <button type="button" onclick="handleSocialLogin('Facebook')" class="py-2 px-3 bg-[#1877F2] hover:bg-[#166fe5] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition">
+            <i class="fa-brands fa-facebook"></i> Facebook
+          </button>
+        </div>
+
+        <!-- Entrar como Visitante -->
+        <button type="button" onclick="handleGuestLogin()" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs rounded-xl border border-slate-200 flex items-center justify-center gap-1.5 transition">
+          <i class="fa-regular fa-eye"></i> Entrar como Visitante (Somente Leitura)
+        </button>
+      </div>
+
+      <!-- Rodapé Acadêmico -->
+      <div class="text-center text-[10px] text-emerald-200/70 pb-1">
+        Eng. da Computação • UNIFAN 2026 • MVP SIG/VGI
+      </div>
+    </div>
+
+    <!-- ==================== 2. TELA PRINCIPAL DO MAPA ==================== -->
+    <div id="map-screen" class="hidden flex-1 flex flex-col bg-slate-100 relative overflow-hidden">
+
+      <!-- Cabeçalho Superior -->
+      <header class="bg-slate-900 text-white px-3 py-2 flex items-center justify-between shadow-md z-20 shrink-0">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center">
+            <i class="fa-solid fa-leaf text-emerald-400 text-sm"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-sm tracking-tight">EcoMapeia</span>
+              <span id="header-role-badge" class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500 text-white uppercase">CIDADÃO</span>
+            </div>
+            <p class="text-[10px] text-slate-300 leading-tight" id="header-user-name">Feira de Santana • BA</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <!-- Botão Heatmap -->
+          <button onclick="toggleHeatmap()" id="btn-heatmap" class="px-2.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-[10px] flex items-center gap-1 shadow transition" title="Alternar Mapa de Calor">
+            <i class="fa-solid fa-fire"></i> Calor
+          </button>
+          <!-- Trocar Conta / Sair -->
+          <button onclick="logoutToLogin()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center border border-slate-700" title="Trocar Perfil / Sair">
+            <i class="fa-solid fa-right-from-bracket text-xs"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Barra de Filtros Compacta Mobile 3x2 (Multi-Select) -->
+      <div class="bg-white/95 backdrop-blur px-2.5 py-1.5 border-b border-slate-200 z-20 shrink-0 shadow-sm">
+        <div class="grid grid-cols-3 gap-1">
+          <button type="button" id="filter-btn-all" onclick="toggleFilter('all')" class="h-[28px] px-1.5 rounded-lg text-[10px] font-bold flex items-center justify-between bg-slate-900 text-white shadow-sm transition">
+            <span class="truncate"><i class="fa-solid fa-layer-group mr-1"></i>Todos</span>
+            <span id="count-all" class="bg-white/20 px-1 rounded text-[9px]">0</span>
+          </button>
+          <button type="button" id="filter-btn-biologico" onclick="toggleFilter('biologico')" class="h-[28px] px-1.5 rounded-lg text-[10px] font-bold flex items-center justify-between bg-slate-100 text-slate-700 border border-slate-200 transition">
+            <span class="truncate"><i class="fa-solid fa-biohazard text-purple-600 mr-1"></i>Biológico</span>
+            <span id="count-biologico" class="bg-slate-200 px-1 rounded text-[9px]">0</span>
+          </button>
+          <button type="button" id="filter-btn-entulho" onclick="toggleFilter('entulho')" class="h-[28px] px-1.5 rounded-lg text-[10px] font-bold flex items-center justify-between bg-slate-100 text-slate-700 border border-slate-200 transition">
+            <span class="truncate"><i class="fa-solid fa-couch text-amber-600 mr-1"></i>Entulho</span>
+            <span id="count-entulho" class="bg-slate-200 px-1 rounded text-[9px]">0</span>
+          </button>
+          <button type="button" id="filter-btn-sucata" onclick="toggleFilter('sucata')" class="h-[28px] px-1.5 rounded-lg text-[10px] font-bold flex items-center justify-between bg-slate-100 text-slate-700 border border-slate-200 transition">
+            <span class="truncate"><i class="fa-solid fa-car-burst text-slate-600 mr-1"></i>Sucata</span>
+            <span id="count-sucata" class="bg-slate-200 px-1 rounded text-[9px]">0</span>
+          </button>
+          <button type="button" id="filter-btn-eletronico" onclick="toggleFilter('eletronico')" class="h-[28px] px-1.5 rounded-lg text-[10px] font-bold flex items-center justify-between bg-slate-100 text-slate-700 border border-slate-200 transition">
+            <span class="truncate"><i class="fa-solid fa-plug-circle-exclamation text-blue-600 mr-1"></i>Eletrônico</span>
+            <span id="count-eletronico" class="bg-slate-200 px-1 rounded text-[9px]">0</span>
+          </button>
+          <button type="button" id="filter-btn-organico" onclick="toggleFilter('organico')" class="h-[28px] px-1.5 rounded-lg text-[10px] font-bold flex items-center justify-between bg-slate-100 text-slate-700 border border-slate-200 transition">
+            <span class="truncate"><i class="fa-solid fa-trash-can text-emerald-600 mr-1"></i>Orgânico</span>
+            <span id="count-organico" class="bg-slate-200 px-1 rounded text-[9px]">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Área Cartográfica Interativa (Feira de Santana - BA) -->
+      <div id="map-viewport">
+        
+        <!-- HUD Coordenadas GPS em Tempo Real -->
+        <div class="absolute top-2 left-2 z-10 bg-slate-900/85 text-white px-2.5 py-1 rounded-xl text-[10px] font-mono backdrop-blur border border-slate-700 pointer-events-none flex items-center gap-1.5 shadow">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <span id="gps-readout">-12.2667°, -38.9667°</span>
+        </div>
+
+        <!-- Controles de Zoom -->
+        <div class="absolute top-2 right-2 z-10 flex flex-col gap-1">
+          <button onclick="zoomMap(0.22)" class="w-8 h-8 rounded-xl bg-white/95 text-slate-800 font-bold shadow border border-slate-200 flex items-center justify-center active:scale-95">
+            <i class="fa-solid fa-plus text-xs"></i>
+          </button>
+          <button onclick="zoomMap(-0.22)" class="w-8 h-8 rounded-xl bg-white/95 text-slate-800 font-bold shadow border border-slate-200 flex items-center justify-center active:scale-95">
+            <i class="fa-solid fa-minus text-xs"></i>
+          </button>
+          <button onclick="centerMapDefault()" class="w-8 h-8 rounded-xl bg-white/95 text-emerald-700 font-bold shadow border border-slate-200 flex items-center justify-center active:scale-95" title="Centralizar Feira de Santana">
+            <i class="fa-solid fa-crosshairs text-xs"></i>
+          </button>
+        </div>
+
+        <!-- Camada Transformável do Mapa (1000x1000) -->
+        <div id="map-canvas-layer">
+          <!-- Mapa Vetorial Detalhado de Feira de Santana (Baseado na Imagem Enviada) -->
+          <svg viewBox="0 0 1000 1000" width="1000" height="1000" class="block select-none">
+            <rect width="1000" height="1000" fill="#f1efe9" />
+
+            <!-- Áreas Verdes / Parques / 35º BI -->
+            <polygon points="310,610 385,595 405,645 335,660" fill="#cce3c3" />
+            <polygon points="575,620 675,610 705,695 605,710" fill="#cce3c3" />
+            <polygon points="695,345 735,340 745,425 705,430" fill="#cce3c3" />
+            <polygon points="0,460 75,450 55,540 0,530" fill="#cce3c3" />
+
+            <!-- Hidrografia: Rio Jacuípe & Lagoa Salgado -->
+            <path d="M 35,580 Q 65,640 45,705 T 85,840 T 120,1000 L 75,1000 Q 45,860 20,730 T 0,600 Z" fill="#a8d5e5" />
+            <path d="M 765,505 Q 845,495 895,530 Q 905,585 845,595 Q 775,590 765,505 Z" fill="#a8d5e5" />
+            <path d="M 595,340 Q 618,335 622,375 Q 610,415 592,400 Z" fill="#a8d5e5" />
+
+            <!-- Malha Urbana Secundária (Quarteirões) -->
+            <g stroke="#ffffff" stroke-width="3" opacity="0.85">
+              <line x1="250" y1="220" x2="720" y2="220" />
+              <line x1="220" y1="270" x2="740" y2="270" />
+              <line x1="200" y1="320" x2="760" y2="320" />
+              <line x1="190" y1="370" x2="780" y2="370" />
+              <line x1="190" y1="420" x2="780" y2="420" />
+              <line x1="220" y1="520" x2="740" y2="520" />
+              <line x1="280" y1="570" x2="700" y2="570" />
+              <line x1="330" y1="620" x2="660" y2="620" />
+              <line x1="360" y1="670" x2="620" y2="670" />
+              <line x1="380" y1="720" x2="580" y2="720" />
+              <line x1="320" y1="180" x2="320" y2="650" />
+              <line x1="420" y1="160" x2="420" y2="780" />
+              <line x1="520" y1="150" x2="520" y2="850" />
+              <line x1="600" y1="180" x2="600" y2="660" />
+            </g>
+
+            <!-- Eixos Viários Principais (Getúlio Vargas, Maria Quitéria, Nóide Cerqueira, BA-503) -->
+            <g fill="none" stroke="#f6c570" stroke-width="9" stroke-linecap="round">
+              <!-- Av. Getúlio Vargas / Nóide Cerqueira -->
+              <path d="M 305,455 L 895,470 L 965,695 L 955,950" />
+              <!-- Eixo Norte-Sul Central -->
+              <path d="M 472,20 L 472,775 L 448,995" />
+              <!-- Av. Maria Quitéria / João Durval -->
+              <path d="M 372,185 L 372,505" />
+              <path d="M 605,15 L 525,460 L 525,750" />
+              <!-- BA-503 -->
+              <path d="M 655,305 L 805,270 L 895,45 L 980,10" />
+            </g>
+
+            <!-- Anel de Contorno (Av. Eduardo Fróes da Mota) + BR-116 -->
+            <g fill="none" stroke="#eb8c7d" stroke-width="11" stroke-linecap="round">
+              <path d="M 368,10 L 375,180 Q 175,215 162,430 L 165,585 Q 245,765 385,780 Q 595,775 662,565 Q 685,335 555,215 Q 465,175 375,180" />
+              <!-- BR-116 / Av. Presidente Dutra -->
+              <path d="M 10,805 L 165,585 L 335,500 L 515,505 L 995,965" />
+            </g>
+
+            <!-- Rótulos das Vias -->
+            <text x="720" y="463" font-size="11" font-weight="700" fill="#7c5820">Avenida Nóide Cerqueira</text>
+            <text x="155" y="395" font-size="11" font-weight="700" fill="#8f3629" transform="rotate(-78 155,395)">Av. Eduardo Fróes da Mota</text>
+            <text x="580" y="265" font-size="11" font-weight="700" fill="#8f3629" transform="rotate(48 580,265)">Av. Eduardo Fróes da Mota</text>
+            <text x="860" y="830" font-size="11" font-weight="700" fill="#8f3629" transform="rotate(43 860,830)">Av. Dep. Luís Eduardo Magalhães</text>
+
+            <!-- Rótulos dos Bairros da Imagem de Feira de Santana -->
+            <g font-family="Inter, sans-serif" font-weight="700" fill="#334155" text-anchor="middle">
+              <text x="315" y="45" font-size="14">Campo Limpo</text>
+              <text x="530" y="38" font-size="13">Conjunto João Paulo II</text>
+              <text x="545" y="115" font-size="14">Mangabeira</text>
+              <text x="410" y="152" font-size="14">Cidade Nova</text>
+              <text x="530" y="155" font-size="13">Feira V</text>
+              <text x="245" y="145" font-size="14">Pampalona</text>
+              <text x="200" y="195" font-size="13">Gabriela</text>
+              <text x="630" y="210" font-size="14">Conceição</text>
+              <text x="275" y="275" font-size="13">Sobradinho</text>
+              <text x="425" y="255" font-size="14">Queimadinha</text>
+              <text x="330" y="385" font-size="13">Barroquinha</text>
+              <text x="565" y="305" font-size="13">CASEB</text>
+              <text x="565" y="395" font-size="14">Parque Getúlio Vargas</text>
+              <text x="715" y="395" font-size="14">SIM</text>
+              <text x="420" y="485" font-size="18" font-weight="800" fill="#0f172a">Feira de Santana</text>
+              <text x="275" y="505" font-size="13">Feira IV</text>
+              <text x="608" y="515" font-size="14">Santa Mônica</text>
+              <text x="505" y="575" font-size="13">Brasília</text>
+              <text x="350" y="618" font-size="14">Muchila</text>
+              <text x="465" y="665" font-size="13">Eucalipto</text>
+              <text x="455" y="762" font-size="15">Tomba</text>
+              <text x="625" y="728" font-size="13" fill="#2d5a27">35º BI</text>
+              <text x="465" y="882" font-size="13">Parque Panorama</text>
+              <text x="505" y="945" font-size="14">Conjunto Luciano Barreto</text>
+              <text x="830" y="545" font-size="13" fill="#2b6cb0" font-style="italic">Lagoa Salgado</text>
+              <text x="42" y="675" font-size="12" fill="#2b6cb0" transform="rotate(65 42,675)">Rio Jacuípe</text>
+            </g>
+          </svg>
+
+          <!-- Camada de Heatmap em Canvas -->
+          <canvas id="heatmap-canvas" width="1000" height="1000" class="absolute inset-0 pointer-events-none transition-opacity duration-300"></canvas>
+
+          <!-- Camada de Rota do Caminhão -->
+          <svg id="truck-route-svg" viewBox="0 0 1000 1000" width="1000" height="1000" class="absolute inset-0 pointer-events-none"></svg>
+
+          <!-- Camada de Marcadores (Ocorrências + Ecopontos + Caminhão Animado) -->
+          <div id="markers-layer" class="absolute inset-0"></div>
+        </div>
+
+        <!-- Overlay do Alfinete de Posicionamento Exato -->
+        <div id="pin-placement-overlay" class="hidden absolute inset-0 z-30 pointer-events-none flex flex-col justify-between p-3">
+          <div class="bg-slate-900/95 text-white p-3 rounded-2xl shadow-xl border border-emerald-500/40 pointer-events-auto">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-emerald-400 flex items-center gap-1.5">
+                <i class="fa-solid fa-location-pin"></i> Posicione o Alfinete no Local Exato
+              </span>
+              <span id="pin-bairro-label" class="text-[10px] bg-slate-800 px-2 py-0.5 rounded-full text-slate-300">Centro</span>
+            </div>
+            <p class="text-[10px] text-slate-300 mt-1">Arraste o alfinete vermelho ou toque diretamente na rua onde o resíduo está descartado.</p>
+          </div>
+
+          <!-- Alfinete Arrastável Central -->
+          <div id="draggable-pin" class="absolute left-1/2 top-1/2 z-40 pointer-events-auto cursor-move select-none pin-drop-anim" style="transform: translate(-50%, -100%);">
+            <div class="flex flex-col items-center">
+              <div class="bg-red-600 text-white px-2.5 py-1 rounded-full text-[10px] font-extrabold shadow-lg border-2 border-white whitespace-nowrap mb-1">
+                Soltar aqui
+              </div>
+              <div class="w-9 h-9 rounded-full bg-red-600 border-2 border-white shadow-xl flex items-center justify-center text-white">
+                <i class="fa-solid fa-trash-arrow-up text-sm"></i>
+              </div>
+              <div class="w-1.5 h-3 bg-slate-900 rounded-b-full"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pointer-events-auto">
+            <button type="button" onclick="cancelPinPlacement()" class="py-2.5 bg-white text-slate-700 font-bold text-xs rounded-2xl shadow-lg border border-slate-300">
+              Voltar ao Formulário
+            </button>
+            <button type="button" onclick="confirmPinAndSubmitReport()" class="py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-2xl shadow-lg flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-check"></i> Confirmar Local
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra Inferior (Ação Principal + Legenda) -->
+      <footer class="bg-white border-t border-slate-200 px-3 py-2.5 z-20 shrink-0 shadow-[0_-4px_15px_rgba(0,0,0,0.05)]">
+        <div class="flex items-center justify-between gap-2">
+          <!-- Legenda Rápida -->
+          <div class="flex items-center gap-2 text-[10px] text-slate-500">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>Limpo</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span>Crítico (!)</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>Ecoponto</span>
+          </div>
+
+          <!-- Botão Principal Dinâmico (Cidadão vs Empresa) -->
+          <button id="btn-primary-action" onclick="handlePrimaryActionClick()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs rounded-2xl shadow-lg flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-camera"></i> + NOVA DENÚNCIA
+          </button>
+        </div>
+      </footer>
+
+      <!-- ==================== MODAL: DETALHES DA OCORRÊNCIA (WAZE + EMPRESA) ==================== -->
+      <div id="detail-modal" class="hidden absolute inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-end">
+        <div class="bg-white w-full rounded-t-3xl p-4 shadow-2xl max-h-[86%] overflow-y-auto custom-scroll space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div id="detail-cat-icon" class="w-10 h-10 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid fa-biohazard"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h3 id="detail-title" class="font-extrabold text-sm text-slate-900">Categoria</h3>
+                  <span id="detail-severity-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">Crítico</span>
+                </div>
+                <p id="detail-location" class="text-[11px] text-slate-500">Bairro • Coordenadas</p>
+              </div>
+            </div>
+            <button onclick="closeDetailModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <!-- Banner de Lembrete quando a Empresa já enviou o carro -->
+          <div id="detail-truck-reminder" class="hidden bg-blue-50 border border-blue-200 rounded-2xl p-2.5 flex items-start gap-2">
+            <i class="fa-solid fa-truck-fast text-blue-600 text-sm mt-0.5"></i>
+            <div class="text-[11px] text-blue-900">
+              <p class="font-extrabold">O carro de coleta já passou por ali!</p>
+              <p id="detail-truck-info" class="text-blue-700 text-[10px]">Confirme abaixo se o lixo já foi removido ou se ainda continua no local.</p>
+            </div>
+          </div>
+
+          <!-- Imagem Comprobatória -->
+          <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 relative">
+            <img id="detail-photo" src="" alt="Registro do descarte" class="w-full h-36 object-cover" />
+            <span id="detail-author" class="absolute bottom-2 left-2 bg-slate-900/80 text-white text-[10px] px-2 py-0.5 rounded-lg backdrop-blur">Enviado por Cidadão</span>
+          </div>
+
+          <p id="detail-desc" class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-100"></p>
+
+          <!-- Painel Operacional Exclusivo: EMPRESA -->
+          <div id="company-dispatch-panel" class="hidden bg-blue-950 text-white p-3 rounded-2xl space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-blue-300"><i class="fa-solid fa-truck-moving mr-1"></i>Operação de Coleta (Empresa)</span>
+              <span id="company-dispatch-status" class="text-[10px] bg-blue-800 px-2 py-0.5 rounded-full">Aguardando envio</span>
+            </div>
+            <select id="company-truck-select" class="w-full bg-blue-900 border border-blue-700 text-white text-xs rounded-xl px-2.5 py-2 focus:outline-none">
+              <option value="Caminhão Compactador #04">Caminhão Compactador #04 (Orgânico/Geral)</option>
+              <option value="Caminhão Basculante #11">Caminhão Basculante #11 (Entulho/Volumosos)</option>
+              <option value="Caminhão Munck #02">Caminhão Munck #02 (Sucata/Carcaças)</option>
+              <option value="Furgão Especializado #07">Furgão Especializado #07 (Biológico/Eletrônico)</option>
+            </select>
+            <button type="button" onclick="dispatchTruckToCurrentReport()" class="w-full py-2.5 bg-blue-500 hover:bg-blue-400 text-slate-950 font-extrabold text-xs rounded-xl shadow flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-paper-plane"></i> ENVIAR CARRO DE COLETA AGORA
+            </button>
+          </div>
+
+          <!-- Validação Colaborativa Estilo Waze (Escala 0/5 a 5/5) -->
+          <div id="citizen-vote-panel" class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-slate-800">Este resíduo ainda está no local?</span>
+              <span id="detail-votes-summary" class="text-[10px] font-bold text-slate-500">0/5 Continua • 0/5 Limpo</span>
+            </div>
+
+            <!-- Barra de Progresso -->
+            <div class="grid grid-cols-2 gap-2 text-[10px]">
+              <div>
+                <div class="flex justify-between mb-0.5 font-semibold text-red-700">
+                  <span>Continua lá</span>
+                  <span id="label-still-count">0/5</span>
+                </div>
+                <div class="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div id="bar-still-count" class="h-full bg-red-600 transition-all" style="width: 0%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-0.5 font-semibold text-emerald-700">
+                  <span>Já foi limpo</span>
+                  <span id="label-clean-count">0/5</span>
+                </div>
+                <div class="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div id="bar-clean-count" class="h-full bg-emerald-600 transition-all" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="btn-vote-still" onclick="voteReport('still')" class="py-2.5 px-2 bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:text-slate-500 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-1">
+                <i class="fa-solid fa-triangle-exclamation"></i> Sim, continua lá
+              </button>
+              <button id="btn-vote-clean" onclick="voteReport('clean')" class="py-2.5 px-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-1">
+                <i class="fa-solid fa-broom"></i> Não, já foi limpo
+              </button>
+            </div>
+            <p id="vote-lock-hint" class="hidden text-[10px] text-center font-semibold text-red-600">
+              <i class="fa-solid fa-circle-exclamation"></i> Alerta crítico confirmado (5/5)! Apenas a confirmação de limpeza está disponível.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== MODAL: NOVA DENÚNCIA ==================== -->
+      <div id="new-report-modal" class="hidden absolute inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-end">
+        <div class="bg-white w-full rounded-t-3xl p-4 shadow-2xl max-h-[88%] overflow-y-auto custom-scroll space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-sm text-slate-900 flex items-center gap-1.5">
+              <i class="fa-solid fa-camera text-emerald-600"></i> Nova Notificação de Descarte
+            </h3>
+            <button onclick="closeNewReportModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <!-- Seleção da Categoria PNRS / NBR 10.004 -->
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1.5">1. Tipo de Resíduo (PNRS / NBR 10.004)</label>
+            <div class="grid grid-cols-3 gap-1.5" id="new-cat-grid">
+              <button type="button" onclick="selectNewCategory('biologico')" data-cat="biologico" class="new-cat-opt p-2 rounded-xl border-2 border-purple-500 bg-purple-50 text-center">
+                <i class="fa-solid fa-biohazard text-purple-600 text-base block mb-0.5"></i>
+                <span class="text-[10px] font-bold text-slate-800">Biológico</span>
+              </button>
+              <button type="button" onclick="selectNewCategory('entulho')" data-cat="entulho" class="new-cat-opt p-2 rounded-xl border border-slate-200 bg-slate-50 text-center">
+                <i class="fa-solid fa-couch text-amber-600 text-base block mb-0.5"></i>
+                <span class="text-[10px] font-bold text-slate-800">Entulho</span>
+              </button>
+              <button type="button" onclick="selectNewCategory('sucata')" data-cat="sucata" class="new-cat-opt p-2 rounded-xl border border-slate-200 bg-slate-50 text-center">
+                <i class="fa-solid fa-car-burst text-slate-600 text-base block mb-0.5"></i>
+                <span class="text-[10px] font-bold text-slate-800">Sucata</span>
+              </button>
+              <button type="button" onclick="selectNewCategory('eletronico')" data-cat="eletronico" class="new-cat-opt p-2 rounded-xl border border-slate-200 bg-slate-50 text-center">
+                <i class="fa-solid fa-plug-circle-exclamation text-blue-600 text-base block mb-0.5"></i>
+                <span class="text-[10px] font-bold text-slate-800">Eletrônico</span>
+              </button>
+              <button type="button" onclick="selectNewCategory('organico')" data-cat="organico" class="new-cat-opt p-2 rounded-xl border border-slate-200 bg-slate-50 text-center">
+                <i class="fa-solid fa-trash-can text-emerald-600 text-base block mb-0.5"></i>
+                <span class="text-[10px] font-bold text-slate-800">Orgânico</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Anexo de Imagem Real ou Foto Rápida -->
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1.5">2. Evidência Fotográfica</label>
+            <input type="file" id="photo-file-input" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(event)" />
+            
+            <div id="photo-preview-box" class="hidden relative rounded-2xl overflow-hidden border border-slate-300 mb-2">
+              <img id="photo-preview-img" src="" alt="Prévia da foto" class="w-full h-32 object-cover" />
+              <button type="button" onclick="clearAttachedPhoto()" class="absolute top-2 right-2 bg-red-600 text-white text-[10px] font-bold px-2 py-1 rounded-lg shadow">
+                <i class="fa-solid fa-trash"></i> Remover
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="document.getElementById('photo-file-input').click()" class="py-2 px-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] rounded-xl flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-camera"></i> Câmera / Galeria
+              </button>
+              <button type="button" onclick="attachQuickDemoPhoto()" class="py-2 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] rounded-xl flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-bolt"></i> Foto Rápida Demo
+              </button>
+            </div>
+          </div>
+
+          <!-- Descrição -->
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">3. Observação do Local</label>
+            <textarea id="new-report-desc" rows="2" placeholder="Ex: Descarte irregular próximo à esquina obstruyendo a calçada..." class="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500"></textarea>
+          </div>
+
+          <!-- Passo Final: Escolher Ponto Exato com Alfinete -->
+          <button type="button" onclick="startPinPlacement()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-2xl shadow-lg flex items-center justify-center gap-2">
+            <i class="fa-solid fa-map-pin"></i> ESCOLHER PONTO EXATO NO MAPA (ALFINETE)
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== MODAL: PAINEL DE FROTA & ECOPONTOS (EMPRESA) ==================== -->
+      <div id="fleet-modal" class="hidden absolute inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-end">
+        <div class="bg-white w-full rounded-t-3xl p-4 shadow-2xl max-h-[82%] overflow-y-auto custom-scroll space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-sm text-slate-900 flex items-center gap-1.5">
+              <i class="fa-solid fa-truck-fast text-blue-600"></i> Central de Frota & Ecopontos
+            </h3>
+            <button onclick="closeFleetModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500">Selecione uma ocorrência crítica para despachar o caminhão a partir do Ecoponto mais próximo:</p>
+          <div id="fleet-reports-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // ==================== CONFIGURAÇÕES E ESTADO GLOBAL ====================
+    const CATEGORIES = {
+      biologico: { name: 'Risco Biológico', color: '#9333ea', icon: 'fa-biohazard', weight: 1.0 },
+      entulho: { name: 'Entulho / Volumoso', color: '#d97706', icon: 'fa-couch', weight: 0.75 },
+      sucata: { name: 'Sucata / Carcaça', color: '#475569', icon: 'fa-car-burst', weight: 0.8 },
+      eletronico: { name: 'Lixo Eletrônico', color: '#2563eb', icon: 'fa-plug-circle-exclamation', weight: 0.9 },
+      organico: { name: 'Orgânico / Domiciliar', color: '#059669', icon: 'fa-trash-can', weight: 0.65 }
+    };
+
+    const ECOPONTOS = [
+      { id: 'eco1', name: 'Ecoponto Centro / Feira IV', x: 310, y: 495 },
+      { id: 'eco2', name: 'Centro de Triagem Nóide Cerqueira', x: 755, y: 468 },
+      { id: 'eco3', name: 'Base Limpeza Urbana Tomba', x: 465, y: 755 }
+    ];
+
+    const state = {
+      loginRole: 'user',
+      currentUser: null, // { name, role: 'user' | 'company' | 'guest' }
+      heatmapVisible: true,
+      activeFilters: new Set(),
+      reports: [],
+      selectedReportId: null,
+      newReportCategory: 'biologico',
+      attachedPhotoDataUrl: null,
+      pinCoords: { x: 480, y: 480 },
+      view: { scale: 0.55, tx: -80, ty: -60 }
+    };
+
+    // ==================== INICIALIZAÇÃO DOS DADOS DEMO (FEIRA DE SANTANA) ====================
+    function seedDemoData() {
+      state.reports = [
+        {
+          id: 'rep-1',
+          category: 'biologico',
+          bairro: 'Centro / Feira IV',
+          x: 425,
+          y: 478,
+          stillCount: 5,
+          cleanCount: 1,
+          truckDispatched: false,
+          truckName: null,
+          author: 'Morador Local',
+          desc: 'Descarte irregular de materiais hospitalares e sacos contaminados próximo à praça.',
+          photo: generateCategorySvgCard('biologico', 'Centro / Feira IV')
+        },
+        {
+          id: 'rep-2',
+          category: 'entulho',
+          bairro: 'Queimadinha',
+          x: 430,
+          y: 265,
+          stillCount: 4, // 1 voto para atingir 5/5 e acender alerta (!)
+          cleanCount: 0,
+          truckDispatched: false,
+          truckName: null,
+          author: 'Cidadão Voluntário',
+          desc: 'Sofá velho e restos de construção bloqueando a passagem na rua principal.',
+          photo: generateCategorySvgCard('entulho', 'Queimadinha')
+        },
+        {
+          id: 'rep-3',
+          category: 'organico',
+          bairro: 'Santa Mônica',
+          x: 615,
+          y: 515,
+          stillCount: 3,
+          cleanCount: 2,
+          truckDispatched: true, // Já possui lembrete de caminhão para teste imediato
+          truckName: 'Caminhão Compactador #04',
+          author: 'Ana Paula S.',
+          desc: 'Acúmulo de lixo domiciliar próximo à Av. Getúlio Vargas.',
+          photo: generateCategorySvgCard('organico', 'Santa Mônica')
+        },
+        {
+          id: 'rep-4',
+          category: 'sucata',
+          bairro: 'Muchila',
+          x: 348,
+          y: 615,
+          stillCount: 1,
+          cleanCount: 4, // 1 voto para atingir 5/5 limpo e remover automaticamente
+          truckDispatched: true,
+          truckName: 'Caminhão Munck #02',
+          author: 'Carlos Eduardo',
+          desc: 'Carcaça metálica abandonada em terreno baldio acumulando água.',
+          photo: generateCategorySvgCard('sucata', 'Muchila')
+        },
+        {
+          id: 'rep-5',
+          category: 'eletronico',
+          bairro: 'SIM / Av. Nóide Cerqueira',
+          x: 715,
+          y: 410,
+          stillCount: 3,
+          cleanCount: 0,
+          truckDispatched: false,
+          truckName: null,
+          author: 'Estêvão M.',
+          desc: 'Monitores antigos, baterias e placas eletrônicas descartados na calçada.',
+          photo: generateCategorySvgCard('eletronico', 'SIM / Nóide Cerqueira')
+        },
+        {
+          id: 'rep-6',
+          category: 'entulho',
+          bairro: 'Tomba',
+          x: 455,
+          y: 745,
+          stillCount: 2,
+          cleanCount: 1,
+          truckDispatched: false,
+          truckName: null,
+          author: 'João Pedro V.',
+          desc: 'Metralha e galhos de poda acumulados próximo ao anel de contorno.',
+          photo: generateCategorySvgCard('entulho', 'Tomba')
+        }
+      ];
+    }
+
+    // Gera cartão visual SVG limpo (sem depender de URL externa)
+    function generateCategorySvgCard(catKey, bairro) {
+      const cat = CATEGORIES[catKey] || CATEGORIES.organico;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="280" viewBox="0 0 600 280">
+        <rect width="600" height="280" fill="#1e293b"/>
+        <circle cx="300" cy="115" r="46" fill="${cat.color}" opacity="0.25"/>
+        <circle cx="300" cy="115" r="32" fill="${cat.color}"/>
+        <text x="300" y="122" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#ffffff" text-anchor="middle">!</text>
+        <text x="300" y="185" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#f8fafc" text-anchor="middle">${cat.name}</text>
+        <text x="300" y="212" font-family="Arial, sans-serif" font-size="14" fill="#94a3b8" text-anchor="middle">Registro Georreferenciado • ${bairro}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    // ==================== AUTENTICAÇÃO & PERFIS ====================
+    function selectLoginRole(role) {
+      state.loginRole = role;
+      const btnUser = document.getElementById('role-btn-user');
+      const btnComp = document.getElementById('role-btn-company');
+      const helper = document.getElementById('role-helper-text');
+      const submitBtn = document.getElementById('btn-submit-login');
+
+      if (role === 'user') {
+        btnUser.className = 'py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-emerald-600 text-white shadow transition';
+        btnComp.className = 'py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 text-slate-600 hover:bg-slate-200/70 transition';
+        helper.textContent = 'Notifique descartes irregulares e valide pontos próximos.';
+        submitBtn.textContent = 'ENTRAR COMO USUÁRIO';
+        submitBtn.className = 'w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-xs rounded-xl shadow-md transition';
+      } else {
+        btnComp.className = 'py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-blue-600 text-white shadow transition';
+        btnUser.className = 'py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 text-slate-600 hover:bg-slate-200/70 transition';
+        helper.textContent = 'Gerencie coletas e despache caminhões para os focos críticos.';
+        submitBtn.textContent = 'ENTRAR COMO EMPRESA';
+        submitBtn.className = 'w-full py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-xs rounded-xl shadow-md transition';
+      }
+    }
+
+    function fillDemoCredentials() {
+      if (state.loginRole === 'company') {
+        document.getElementById('login-email').value = 'operacoes@limpezafsa.ba.gov.br';
+      } else {
+        document.getElementById('login-email').value = 'cidadao.fsa@ecomapeia.com.br';
+      }
+      document.getElementById('login-pass').value = '12345678';
+      showToast('Credenciais de demonstração preenchidas!', 'info');
+    }
+
+    function handleEmailLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const label = state.loginRole === 'company' ? 'Empresa Coletora FSA' : (email.split('@')[0] || 'Cidadão FSA');
+      enterApp({ name: label, role: state.loginRole });
+    }
+
+    function handleSocialLogin(provider) {
+      const label = state.loginRole === 'company' ? `Empresa (${provider})` : `Cidadão (${provider})`;
+      enterApp({ name: label, role: state.loginRole });
+    }
+
+    function handleGuestLogin() {
+      enterApp({ name: 'Visitante', role: 'guest' });
+    }
+
+    function enterApp(user) {
+      state.currentUser = user;
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('map-screen').classList.remove('hidden');
+
+      const badge = document.getElementById('header-role-badge');
+      const userNameEl = document.getElementById('header-user-name');
+      const primaryBtn = document.getElementById('btn-primary-action');
+
+      userNameEl.textContent = `${user.name} • Feira de Santana`;
+
+      if (user.role === 'company') {
+        badge.textContent = 'EMPRESA';
+        badge.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-blue-500 text-white uppercase';
+        primaryBtn.innerHTML = '<i class="fa-solid fa-truck-fast"></i> PAINEL DE FROTA';
+        primaryBtn.className = 'px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-extrabold text-xs rounded-2xl shadow-lg flex items-center gap-1.5 transition';
+      } else if (user.role === 'guest') {
+        badge.textContent = 'VISITANTE';
+        badge.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-slate-600 text-white uppercase';
+        primaryBtn.innerHTML = '<i class="fa-solid fa-lock"></i> + NOVA DENÚNCIA';
+        primaryBtn.className = 'px-4 py-2.5 bg-slate-500 text-white font-extrabold text-xs rounded-2xl shadow flex items-center gap-1.5 transition';
+      } else {
+        badge.textContent = 'CIDADÃO';
+        badge.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500 text-white uppercase';
+        primaryBtn.innerHTML = '<i class="fa-solid fa-camera"></i> + NOVA DENÚNCIA';
+        primaryBtn.className = 'px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs rounded-2xl shadow-lg flex items-center gap-1.5 transition';
+      }
+
+      centerMapDefault();
+      updateFilterCounts();
+      renderMarkers();
+      renderHeatmapCanvas();
+      showToast(`Bem-vindo, ${user.name}!`, 'success');
+    }
+
+    function logoutToLogin() {
+      closeDetailModal();
+      closeNewReportModal();
+      closeFleetModal();
+      cancelPinPlacement();
+      document.getElementById('map-screen').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    // ==================== FILTROS MULTI-SELECT (3x2) ====================
+    function toggleFilter(catKey) {
+      if (catKey === 'all') {
+        state.activeFilters.clear();
+      } else {
+        if (state.activeFilters.has(catKey)) {
+          state.activeFilters.delete(catKey);
+        } else {
+          state.activeFilters.add(catKey);
+        }
+      }
+      syncFilterButtonsUI();
+      renderMarkers();
+      renderHeatmapCanvas();
+    }
+
+    function syncFilterButtonsUI() {
+      const allBtn = document.getElementById('filter-btn-all');
+      const isAll = state.activeFilters.size === 0;
+      allBtn.className = isAll
+        ? 'h-[28px] px-1.5 rounded-lg text-[10px] font-bold flex items-center justify-between bg-slate-900 text-white shadow-sm transition'
+        : 'h-[28px] px-1.5 rounded-lg text-[10px] font-bold flex items-center justify-between bg-slate-100 text-slate-700 border border-slate-200 transition';
+
+      Object.keys(CATEGORIES).forEach(key => {
+        const btn = document.getElementById(`filter-btn-${key}`);
+        if (!btn) return;
+        const active = state.activeFilters.has(key);
+        btn.className = active
+          ? 'h-[28px] px-1.5 rounded-lg text-[10px] font-extrabold flex items-center justify-between bg-emerald-600 text-white shadow-sm transition'
+          : 'h-[28px] px-1.5 rounded-lg text-[10px] font-bold flex items-center justify-between bg-slate-100 text-slate-700 border border-slate-200 transition';
+      });
+    }
+
+    function updateFilterCounts() {
+      document.getElementById('count-all').textContent = state.reports.length;
+      Object.keys(CATEGORIES).forEach(key => {
+        const count = state.reports.filter(r => r.category === key).length;
+        const el = document.getElementById(`count-${key}`);
+        if (el) el.textContent = count;
+      });
+    }
+
+    function getFilteredReports() {
+      if (state.activeFilters.size === 0) return state.reports;
+      return state.reports.filter(r => state.activeFilters.has(r.category));
+    }
+
+    // ==================== RENDERIZAÇÃO DO MAPA, MARCADORES E HEATMAP ====================
+    function getSeverityColor(rep) {
+      if (rep.stillCount >= 5) return '#dc2626'; // Vermelho crítico (!)
+      const score = rep.stillCount - rep.cleanCount;
+      if (score >= 2) return '#ea580c'; // Laranja alto
+      if (score >= 0) return '#eab308'; // Amarelo moderado
+      return '#16a34a'; // Verde em limpeza
+    }
+
+    function renderMarkers() {
+      const layer = document.getElementById('markers-layer');
+      layer.innerHTML = '';
+
+      // 1. Ecopontos Fixos
+      ECOPONTOS.forEach(eco => {
+        const el = document.createElement('div');
+        el.style.left = eco.x + 'px';
+        el.style.top = eco.y + 'px';
+        el.className = 'absolute -translate-x-1/2 -translate-y-1/2 z-10 cursor-pointer group';
+        el.innerHTML = `
+          <div class="w-9 h-9 rounded-2xl bg-blue-600 border-2 border-white shadow-lg flex items-center justify-center text-white">
+            <i class="fa-solid fa-recycle text-sm"></i>
+          </div>
+          <div class="mt-0.5 bg-blue-950/90 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap text-center">
+            ${eco.name.split(' ')[0]}
+          </div>
+        `;
+        el.onclick = (e) => {
+          e.stopPropagation();
+          showToast(`${eco.name} • Centro Oficial de Coleta`, 'info');
+        };
+        layer.appendChild(el);
+      });
+
+      // 2. Ocorrências Filtradas
+      const filtered = getFilteredReports();
+      filtered.forEach(rep => {
+        const cat = CATEGORIES[rep.category];
+        const bgColor = getSeverityColor(rep);
+        const isCriticalAlert = rep.stillCount >= 5;
+
+        const el = document.createElement('div');
+        el.style.left = rep.x + 'px';
+        el.style.top = rep.y + 'px';
+        el.className = 'absolute -translate-x-1/2 -translate-y-full z-20 cursor-pointer transition-transform hover:scale-110';
+        el.innerHTML = `
+          <div class="relative flex flex-col items-center">
+            ${isCriticalAlert ? `
+              <span class="badge-alert-pulse absolute -top-3 -right-2 w-5 h-5 rounded-full bg-red-600 border-2 border-white text-white font-black text-[11px] flex items-center justify-center shadow-md z-10">!</span>
+            ` : ''}
+            ${rep.truckDispatched ? `
+              <span class="absolute -top-3 -left-2 w-5 h-5 rounded-full bg-blue-600 border-2 border-white text-white text-[9px] flex items-center justify-center shadow-md z-10" title="Carro de coleta enviado">
+                <i class="fa-solid fa-truck"></i>
+              </span>
+            ` : ''}
+            <div style="background:${bgColor}" class="w-10 h-10 rounded-full border-2 border-white shadow-xl flex items-center justify-center text-white">
+              <i class="fa-solid ${cat.icon} text-sm"></i>
+            </div>
+            <div style="border-top-color:${bgColor}" class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px] -mt-0.5"></div>
+          </div>
+        `;
+        el.onclick = (e) => {
+          e.stopPropagation();
+          openDetailModal(rep.id);
+        };
+        layer.appendChild(el);
+      });
+    }
+
+    function renderHeatmapCanvas() {
+      const canvas = document.getElementById('heatmap-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 1000, 1000);
+      canvas.style.opacity = state.heatmapVisible ? '0.82' : '0';
+
+      if (!state.heatmapVisible) return;
+
+      const filtered = getFilteredReports();
+      filtered.forEach(rep => {
+        const cat = CATEGORIES[rep.category];
+        const intensity = Math.min(1, 0.35 + (rep.stillCount * 0.13) - (rep.cleanCount * 0.08));
+        const radius = 75 + rep.stillCount * 14;
+
+        const grad = ctx.createRadialGradient(rep.x, rep.y, 6, rep.x, rep.y, radius);
+        grad.addColorStop(0, `rgba(220, 38, 38, ${Math.max(0.25, intensity)})`);
+        grad.addColorStop(0.45, `rgba(245, 158, 11, ${Math.max(0.15, intensity * 0.65)})`);
+        grad.addColorStop(0.8, `rgba(16, 185, 129, 0.12)`);
+        grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(rep.x, rep.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function toggleHeatmap() {
+      state.heatmapVisible = !state.heatmapVisible;
+      const btn = document.getElementById('btn-heatmap');
+      btn.className = state.heatmapVisible
+        ? 'px-2.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-[10px] flex items-center gap-1 shadow transition'
+        : 'px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 font-bold text-[10px] flex items-center gap-1 transition';
+      renderHeatmapCanvas();
+      showToast(state.heatmapVisible ? 'Mapa de Calor ativado' : 'Mapa de Calor ocultado', 'info');
+    }
+
+    // ==================== DETALHES, VOTAÇÃO WAZE & DESPACHO EMPRESA ====================
+    function openDetailModal(reportId) {
+      const rep = state.reports.find(r => r.id === reportId);
+      if (!rep) return;
+      state.selectedReportId = reportId;
+
+      const cat = CATEGORIES[rep.category];
+      const lat = (-12.215 - (rep.y / 1000) * 0.1).toFixed(4);
+      const lng = (-39.015 + (rep.x / 1000) * 0.11).toFixed(4);
+
+      document.getElementById('detail-cat-icon').innerHTML = `<i class="fa-solid ${cat.icon}"></i>`;
+      document.getElementById('detail-title').textContent = cat.name;
+      document.getElementById('detail-location').textContent = `${rep.bairro} • ${lat}°, ${lng}°`;
+      document.getElementById('detail-photo').src = rep.photo;
+      document.getElementById('detail-author').textContent = `Registrado por ${rep.author}`;
+      document.getElementById('detail-desc').textContent = rep.desc;
+
+      const sevBadge = document.getElementById('detail-severity-badge');
+      if (rep.stillCount >= 5) {
+        sevBadge.textContent = 'ALERTA CRÍTICO (!)';
+        sevBadge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-red-600 text-white';
+      } else {
+        sevBadge.textContent = `${rep.stillCount}/5 confirmações`;
+        sevBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+      }
+
+      // Lembrete para o usuário caso a empresa tenha enviado o carro
+      const reminderBox = document.getElementById('detail-truck-reminder');
+      if (rep.truckDispatched) {
+        reminderBox.classList.remove('hidden');
+        document.getElementById('detail-truck-info').textContent = `Veículo enviado (${rep.truckName}). Confirme abaixo se o lixo ainda está ali ou se já foi recolhido.`;
+      } else {
+        reminderBox.classList.add('hidden');
+      }
+
+      // Painel Empresa vs Cidadão
+      const isCompany = state.currentUser && state.currentUser.role === 'company';
+      const companyPanel = document.getElementById('company-dispatch-panel');
+      const citizenVotePanel = document.getElementById('citizen-vote-panel');
+      if (isCompany) {
+        companyPanel.classList.remove('hidden');
+        citizenVotePanel.classList.add('hidden');
+        document.getElementById('company-dispatch-status').textContent = rep.truckDispatched ? `Enviado: ${rep.truckName}` : 'Pendente de coleta';
+      } else {
+        companyPanel.classList.add('hidden');
+        citizenVotePanel.classList.remove('hidden');
+      }
+
+      // Atualiza barras e bloqueio da escala 0/5 a 5/5
+      document.getElementById('detail-votes-summary').textContent = `${rep.stillCount}/5 Continua • ${rep.cleanCount}/5 Limpo`;
+      document.getElementById('label-still-count').textContent = `${rep.stillCount}/5`;
+      document.getElementById('label-clean-count').textContent = `${rep.cleanCount}/5`;
+      document.getElementById('bar-still-count').style.width = `${(rep.stillCount / 5) * 100}%`;
+      document.getElementById('bar-clean-count').style.width = `${(rep.cleanCount / 5) * 100}%`;
+
+      const btnStill = document.getElementById('btn-vote-still');
+      const lockHint = document.getElementById('vote-lock-hint');
+      if (rep.stillCount >= 5) {
+        btnStill.disabled = true;
+        lockHint.classList.remove('hidden');
+      } else {
+        btnStill.disabled = false;
+        lockHint.classList.add('hidden');
+      }
+
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+      state.selectedReportId = null;
+    }
+
+    function voteReport(type) {
+      if (state.currentUser && state.currentUser.role === 'guest') {
+        showToast('Visitantes não podem votar. Entre como Usuário!', 'error');
+        return;
+      }
+      const rep = state.reports.find(r => r.id === state.selectedReportId);
+      if (!rep) return;
+
+      if (type === 'still') {
+        if (rep.stillCount >= 5) return;
+        rep.stillCount = Math.min(5, rep.stillCount + 1);
+        if (rep.stillCount === 5) {
+          showToast('Alerta Crítico (!) ativado! Agora só limpeza pode ser marcada.', 'error');
+        } else {
+          showToast(`Confirmado que o lixo continua no local (${rep.stillCount}/5).`, 'info');
+        }
+        openDetailModal(rep.id);
+      } else {
+        rep.cleanCount = Math.min(5, rep.cleanCount + 1);
+        if (rep.cleanCount >= 5) {
+          state.reports = state.reports.filter(r => r.id !== rep.id);
+          closeDetailModal();
+          showToast('5/5 confirmações de limpeza! Notificação removida do mapa.', 'success');
+        } else {
+          showToast(`Limpeza sinalizada (${rep.cleanCount}/5).`, 'success');
+          openDetailModal(rep.id);
+        }
+      }
+
+      renderMarkers();
+      renderHeatmapCanvas();
+      updateFilterCounts();
+    }
+
+    function dispatchTruckToCurrentReport() {
+      const rep = state.reports.find(r => r.id === state.selectedReportId);
+      if (!rep) return;
+
+      const truckName = document.getElementById('company-truck-select').value;
+      rep.truckDispatched = true;
+      rep.truckName = truckName;
+
+      // Encontra Ecoponto mais próximo para desenhar rota animada
+      let nearest = ECOPONTOS[0];
+      let bestDist = Infinity;
+      ECOPONTOS.forEach(eco => {
+        const d = Math.hypot(eco.x - rep.x, eco.y - rep.y);
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = eco;
+        }
+      });
+
+      animateTruckRoute(nearest, rep);
+      renderMarkers();
+      openDetailModal(rep.id);
+      showToast(`${truckName} despachado! Usuários verão o lembrete.`, 'success');
+    }
+
+    function animateTruckRoute(fromEco, toRep) {
+      const svg = document.getElementById('truck-route-svg');
+      svg.innerHTML = `
+        <line x1="${fromEco.x}" y1="${fromEco.y}" x2="${toRep.x}" y2="${toRep.y}" stroke="#2563eb" stroke-width="6" stroke-dasharray="12 8" stroke-linecap="round" />
+        <circle cx="${fromEco.x}" cy="${fromEco.y}" r="10" fill="#2563eb">
+          <animate attributeName="cx" from="${fromEco.x}" to="${toRep.x}" dur="2.2s" fill="freeze" />
+          <animate attributeName="cy" from="${fromEco.y}" to="${toRep.y}" dur="2.2s" fill="freeze" />
+        </circle>
+      `;
+    }
+
+    // ==================== NOVA DENÚNCIA & ALFINETE EXATO ====================
+    function handlePrimaryActionClick() {
+      if (!state.currentUser) return;
+      if (state.currentUser.role === 'guest') {
+        showToast('Modo Visitante: faça login como Usuário para denunciar.', 'error');
+        return;
+      }
+      if (state.currentUser.role === 'company') {
+        openFleetModal();
+        return;
+      }
+      document.getElementById('new-report-modal').classList.remove('hidden');
+    }
+
+    function closeNewReportModal() {
+      document.getElementById('new-report-modal').classList.add('hidden');
+    }
+
+    function selectNewCategory(catKey) {
+      state.newReportCategory = catKey;
+      document.querySelectorAll('.new-cat-opt').forEach(btn => {
+        const isSelected = btn.getAttribute('data-cat') === catKey;
+        btn.className = isSelected
+          ? 'new-cat-opt p-2 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-center'
+          : 'new-cat-opt p-2 rounded-xl border border-slate-200 bg-slate-50 text-center';
+      });
+    }
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        state.attachedPhotoDataUrl = e.target.result;
+        document.getElementById('photo-preview-img').src = state.attachedPhotoDataUrl;
+        document.getElementById('photo-preview-box').classList.remove('hidden');
+        showToast('Foto anexada com sucesso!', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function attachQuickDemoPhoto() {
+      const cat = CATEGORIES[state.newReportCategory];
+      state.attachedPhotoDataUrl = generateCategorySvgCard(state.newReportCategory, 'Feira de Santana');
+      document.getElementById('photo-preview-img').src = state.attachedPhotoDataUrl;
+      document.getElementById('photo-preview-box').classList.remove('hidden');
+      showToast(`Foto de ${cat.name} anexada!`, 'success');
+    }
+
+    function clearAttachedPhoto() {
+      state.attachedPhotoDataUrl = null;
+      document.getElementById('photo-file-input').value = '';
+      document.getElementById('photo-preview-box').classList.add('hidden');
+    }
+
+    function detectBairroByCoords(x, y) {
+      if (y < 230) return 'Cidade Nova / Mangabeira';
+      if (y < 360 && x < 480) return 'Queimadinha / Sobradinho';
+      if (x > 640 && y < 560) return 'SIM / Av. Nóide Cerqueira';
+      if (x > 540 && y >= 470 && y < 620) return 'Santa Mônica';
+      if (x < 400 && y > 540) return 'Muchila / Feira IV';
+      if (y > 680) return 'Tomba / Parque Panorama';
+      return 'Centro / Av. Getúlio Vargas';
+    }
+
+    function startPinPlacement() {
+      closeNewReportModal();
+      const overlay = document.getElementById('pin-placement-overlay');
+      const pin = document.getElementById('draggable-pin');
+      overlay.classList.remove('hidden');
+      pin.style.left = '50%';
+      pin.style.top = '50%';
+      updatePinCoordinatesFromScreen();
+    }
+
+    function cancelPinPlacement() {
+      document.getElementById('pin-placement-overlay').classList.add('hidden');
+    }
+
+    function updatePinCoordinatesFromScreen() {
+      const vp = document.getElementById('map-viewport');
+      const pin = document.getElementById('draggable-pin');
+      if (!vp || !pin) return;
+
+      const vpRect = vp.getBoundingClientRect();
+      const pinRect = pin.getBoundingClientRect();
+      const screenX = (pinRect.left + pinRect.width / 2) - vpRect.left;
+      const screenY = pinRect.bottom - vpRect.top;
+
+      const mapX = Math.max(40, Math.min(960, Math.round((screenX - state.view.tx) / state.view.scale)));
+      const mapY = Math.max(40, Math.min(960, Math.round((screenY - state.view.ty) / state.view.scale)));
+      state.pinCoords = { x: mapX, y: mapY };
+
+      const bairro = detectBairroByCoords(mapX, mapY);
+      document.getElementById('pin-bairro-label').textContent = bairro;
+
+      const lat = (-12.215 - (mapY / 1000) * 0.1).toFixed(4);
+      const lng = (-39.015 + (mapX / 1000) * 0.11).toFixed(4);
+      document.getElementById('gps-readout').textContent = `${lat}°, ${lng}°`;
+    }
+
+    function confirmPinAndSubmitReport() {
+      updatePinCoordinatesFromScreen();
+      const catKey = state.newReportCategory;
+      const cat = CATEGORIES[catKey];
+      const bairro = detectBairroByCoords(state.pinCoords.x, state.pinCoords.y);
+      const descInput = document.getElementById('new-report-desc').value.trim();
+
+      const newRep = {
+        id: 'rep-' + Date.now(),
+        category: catKey,
+        bairro: bairro,
+        x: state.pinCoords.x,
+        y: state.pinCoords.y,
+        stillCount: 1,
+        cleanCount: 0,
+        truckDispatched: false,
+        truckName: null,
+        author: state.currentUser ? state.currentUser.name : 'Cidadão FSA',
+        desc: descInput || `Descarte irregular de ${cat.name.toLowerCase()} identificado via GPS em ${bairro}.`,
+        photo: state.attachedPhotoDataUrl || generateCategorySvgCard(catKey, bairro)
+      };
+
+      state.reports.unshift(newRep);
+      document.getElementById('new-report-desc').value = '';
+      clearAttachedPhoto();
+      cancelPinPlacement();
+
+      // Garante que o filtro ativo não oculte o marcador recém-criado
+      if (state.activeFilters.size > 0 && !state.activeFilters.has(newRep.category)) {
+        state.activeFilters.clear();
+        syncFilterButtonsUI();
+      }
+
+      renderMarkers();
+      renderHeatmapCanvas();
+      updateFilterCounts();
+
+      const vp = document.getElementById('map-viewport');
+      if (vp) {
+        state.view.tx = vp.clientWidth / 2 - newRep.x * state.view.scale;
+        state.view.ty = vp.clientHeight / 2 - newRep.y * state.view.scale;
+        applyTransform();
+      }
+
+      showToast(`Denúncia de ${cat.name} publicada em ${bairro}!`, 'success');
+    }
+
+    // ==================== PAINEL DE FROTA (EMPRESA) ====================
+    function openFleetModal() {
+      const list = document.getElementById('fleet-reports-list');
+      list.innerHTML = '';
+
+      state.reports.forEach(rep => {
+        const cat = CATEGORIES[rep.category];
+        const card = document.createElement('div');
+        card.className = 'p-2.5 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2';
+        card.innerHTML = `
+          <div class="min-w-0">
+            <p class="text-xs font-extrabold text-slate-900 truncate">${cat.name} • ${rep.bairro}</p>
+            <p class="text-[10px] text-slate-500">${rep.stillCount}/5 confirmações • ${rep.truckDispatched ? '🚚 ' + rep.truckName : 'Aguardando coleta'}</p>
+          </div>
+          <button class="px-3 py-1.5 bg-blue-600 text-white text-[10px] font-bold rounded-xl shrink-0">
+            Gerenciar
+          </button>
+        `;
+        card.querySelector('button').onclick = () => {
+          closeFleetModal();
+          openDetailModal(rep.id);
+        };
+        list.appendChild(card);
+      });
+
+      document.getElementById('fleet-modal').classList.remove('hidden');
+    }
+
+    function closeFleetModal() {
+      document.getElementById('fleet-modal').classList.add('hidden');
+    }
+
+    // ==================== PAN, ZOOM & ARRASTE DO ALFINETE ====================
+    function applyTransform() {
+      const layer = document.getElementById('map-canvas-layer');
+      if (!layer) return;
+      layer.style.transform = `translate(${state.view.tx}px, ${state.view.ty}px) scale(${state.view.scale})`;
+
+      const vp = document.getElementById('map-viewport');
+      if (vp) {
+        const centerX = (vp.clientWidth / 2 - state.view.tx) / state.view.scale;
+        const centerY = (vp.clientHeight / 2 - state.view.ty) / state.view.scale;
+        const lat = (-12.215 - (centerY / 1000) * 0.1).toFixed(4);
+        const lng = (-39.015 + (centerX / 1000) * 0.11).toFixed(4);
+        document.getElementById('gps-readout').textContent = `${lat}°, ${lng}°`;
+      }
+    }
+
+    function zoomMap(delta) {
+      const vp = document.getElementById('map-viewport');
+      if (!vp) return;
+      const oldScale = state.view.scale;
+      const newScale = Math.max(0.38, Math.min(1.8, oldScale + delta));
+      const cx = vp.clientWidth / 2;
+      const cy = vp.clientHeight / 2;
+      state.view.tx = cx - (cx - state.view.tx) * (newScale / oldScale);
+      state.view.ty = cy - (cy - state.view.ty) * (newScale / oldScale);
+      state.view.scale = newScale;
+      applyTransform();
+    }
+
+    function centerMapDefault() {
+      const vp = document.getElementById('map-viewport');
+      if (!vp) return;
+      state.view.scale = 0.52;
+      state.view.tx = vp.clientWidth / 2 - 470 * state.view.scale;
+      state.view.ty = vp.clientHeight / 2 - 480 * state.view.scale;
+      applyTransform();
+    }
+
+    function setupMapPanZoom() {
+      const vp = document.getElementById('map-viewport');
+      const pin = document.getElementById('draggable-pin');
+      let draggingMap = false;
+      let draggingPin = false;
+      let startX = 0, startY = 0;
+
+      // Arraste do Alfinete
+      const startPinDrag = (clientX, clientY) => {
+        draggingPin = true;
+        pin.classList.remove('pin-drop-anim');
+      };
+
+      const movePinDrag = (clientX, clientY) => {
+        if (!draggingPin) return;
+        const rect = vp.getBoundingClientRect();
+        const x = Math.max(24, Math.min(rect.width - 24, clientX - rect.left));
+        const y = Math.max(40, Math.min(rect.height - 24, clientY - rect.top));
+        pin.style.left = x + 'px';
+        pin.style.top = y + 'px';
+        updatePinCoordinatesFromScreen();
+      };
+
+      pin.addEventListener('mousedown', (e) => { e.stopPropagation(); startPinDrag(e.clientX, e.clientY); });
+      pin.addEventListener('touchstart', (e) => { e.stopPropagation(); startPinDrag(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+
+      // Arraste e toque direto no mapa
+      vp.addEventListener('mousedown', (e) => {
+        if (!document.getElementById('pin-placement-overlay').classList.contains('hidden')) {
+          const rect = vp.getBoundingClientRect();
+          pin.style.left = (e.clientX - rect.left) + 'px';
+          pin.style.top = (e.clientY - rect.top) + 'px';
+          updatePinCoordinatesFromScreen();
+        }
+        draggingMap = true;
+        startX = e.clientX - state.view.tx;
+        startY = e.clientY - state.view.ty;
+      });
+
+      vp.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        if (!document.getElementById('pin-placement-overlay').classList.contains('hidden')) {
+          const rect = vp.getBoundingClientRect();
+          pin.style.left = (e.touches[0].clientX - rect.left) + 'px';
+          pin.style.top = (e.touches[0].clientY - rect.top) + 'px';
+          updatePinCoordinatesFromScreen();
+        }
+        draggingMap = true;
+        startX = e.touches[0].clientX - state.view.tx;
+        startY = e.touches[0].clientY - state.view.ty;
+      }, { passive: true });
+
+      window.addEventListener('mousemove', (e) => {
+        if (draggingPin) { movePinDrag(e.clientX, e.clientY); return; }
+        if (!draggingMap) return;
+        state.view.tx = e.clientX - startX;
+        state.view.ty = e.clientY - startY;
+        applyTransform();
+        if (!document.getElementById('pin-placement-overlay').classList.contains('hidden')) {
+          updatePinCoordinatesFromScreen();
+        }
+      });
+
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 1) return;
+        if (draggingPin) { movePinDrag(e.touches[0].clientX, e.touches[0].clientY); return; }
+        if (!draggingMap) return;
+        state.view.tx = e.touches[0].clientX - startX;
+        state.view.ty = e.touches[0].clientY - startY;
+        applyTransform();
+        if (!document.getElementById('pin-placement-overlay').classList.contains('hidden')) {
+          updatePinCoordinatesFromScreen();
+        }
+      }, { passive: true });
+
+      window.addEventListener('mouseup', () => { draggingMap = false; draggingPin = false; });
+      window.addEventListener('touchend', () => { draggingMap = false; draggingPin = false; });
+    }
+
+    // ==================== UTILITÁRIOS DE APRESENTAÇÃO ====================
+    function toggleProjectorMode() {
+      const frame = document.getElementById('app-frame');
+      frame.classList.toggle('projector-mode');
+      setTimeout(centerMapDefault, 260);
+    }
+
+    function resetDemoPresentation() {
+      seedDemoData();
+      state.activeFilters.clear();
+      syncFilterButtonsUI();
+      updateFilterCounts();
+      renderMarkers();
+      renderHeatmapCanvas();
+      document.getElementById('truck-route-svg').innerHTML = '';
+      closeDetailModal();
+      closeNewReportModal();
+      closeFleetModal();
+      cancelPinPlacement();
+      showToast('Dados da demonstração restaurados!', 'success');
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-box');
+      const icon = document.getElementById('toast-icon');
+      const msgEl = document.getElementById('toast-msg');
+
+      msgEl.textContent = msg;
+      if (type === 'success') icon.className = 'fa-solid fa-circle-check text-emerald-400';
+      else if (type === 'error') icon.className = 'fa-solid fa-circle-exclamation text-red-400';
+      else icon.className = 'fa-solid fa-circle-info text-blue-400';
+
+      box.classList.remove('opacity-0', '-translate-y-4');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('opacity-0', '-translate-y-4');
+      }, 2800);
+    }
+
+    window.onload = function () {
+      seedDemoData();
+      setupMapPanZoom();
+    };
+  </script>
+</body>
+</html>

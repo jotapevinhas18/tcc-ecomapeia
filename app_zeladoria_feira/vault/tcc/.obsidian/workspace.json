@@ -1,0 +1,230 @@
+{
+  "main": {
+    "id": "a1dc096012d98df4",
+    "type": "split",
+    "children": [
+      {
+        "id": "b1809a204b6870f5",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "eb31acb51f7deccd",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Bem-vindo.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Bem-vindo"
+            }
+          }
+        ]
+      },
+      {
+        "id": "f1048c5a959d3da0",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "db8c0690e2393774",
+            "type": "leaf",
+            "state": {
+              "type": "graph",
+              "state": {},
+              "icon": "lucide-git-fork",
+              "title": "Visualização em gráfico"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "08c76c12f87930ca",
+    "type": "split",
+    "children": [
+      {
+        "id": "a65d9ba177a82250",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "3fe12822726a60a2",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Explorador de arquivos"
+            }
+          },
+          {
+            "id": "94fd405de529f486",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Procurar"
+            }
+          },
+          {
+            "id": "3550898739f26187",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-bookmark",
+              "title": "Marcadores"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "18fd8b10dc50e5f1",
+    "type": "split",
+    "children": [
+      {
+        "id": "dab3ff00a4c2b323",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "f3362d81186dbe29",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Links inversos"
+            }
+          },
+          {
+            "id": "50e087c6eac80d8e",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Links de saída"
+            }
+          },
+          {
+            "id": "abd4984c061c660e",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Etiquetas"
+            }
+          },
+          {
+            "id": "9379b8332122d587",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "Todas as propriedades"
+            }
+          },
+          {
+            "id": "9d45e56f1f630ccb",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Sumário"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Abrir a troca rápida": false,
+      "graph:Abrir visualização em gráfico": false,
+      "canvas:Criar novo canvas": false,
+      "daily-notes:Abrir a nota de hoje": false,
+      "templates:Inserir modelo": false,
+      "command-palette:Abrir paleta de comandos": false,
+      "bases:Criar nova base": false
+    }
+  },
+  "active": "db8c0690e2393774",
+  "lastOpenFiles": [
+    "Bem-vindo.md",
+    "07 - Diario e Proximos Passos TCC/Registro de Decisoes e Evolucao (Log).md",
+    "07 - Diario e Proximos Passos TCC",
+    "06 - Qualidade, Testes e Operacao/Runbook - Executar, Depurar e Validar no Celular.md",
+    "06 - Qualidade, Testes e Operacao/Testes Automatizados e Analise Estatica.md",
+    "06 - Qualidade, Testes e Operacao",
+    "05 - Ambiente Android e Dependencias/SDK e Pacotes (pubspec).md",
+    "05 - Ambiente Android e Dependencias/Configuracao Android e Permissoes.md",
+    "05 - Ambiente Android e Dependencias",
+    "04 - Telas e Fluxos de UI/Detalhes da Ocorrencia e Galeria S3.md",
+    "04 - Telas e Fluxos de UI/Fluxo de Nova Denuncia (Regra dos 3 Cliques).md",
+    "04 - Telas e Fluxos de UI/Mapa Principal (MapaPrincipalScreen).md",
+    "04 - Telas e Fluxos de UI",
+    "03 - Integracao API e AWS/Contrato da API REST (EC2).md",
+    "03 - Integracao API e AWS",
+    "02 - Arquitetura e Codigo Flutter/Camada de Servico HTTP.md",
+    "02 - Arquitetura e Codigo Flutter/Modelos e Configuracao.md",
+    "02 - Arquitetura e Codigo Flutter/Arquitetura Modular (lib).md",
+    "02 - Arquitetura e Codigo Flutter",
+    "01 - Escopo e Regras de Negocio/Classificacao Semiotica (ABNT NBR 10004).md",
+    "01 - Escopo e Regras de Negocio/Regras de Escopo e Limites do MVP.md",
+    "01 - Escopo e Regras de Negocio",
+    "00 - EcoMapeia (MOC).md"
+  ]
+}

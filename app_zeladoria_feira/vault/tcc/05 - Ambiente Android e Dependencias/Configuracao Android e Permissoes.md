@@ -1,0 +1,68 @@
+---
+tags:
+  - ecomapeia
+  - android
+  - manifest
+  - gradle
+  - permissoes
+setor: ambiente-e-dependencias
+arquivos_fonte:
+  - app_zeladoria_feira/android/app/src/main/AndroidManifest.xml
+  - app_zeladoria_feira/android/app/build.gradle.kts
+atualizado_em: 2026-11-28
+---
+
+# Configuração Android e Permissões
+
+Voltar ao índice: [[00 - EcoMapeia (MOC)]]
+
+---
+
+## 1. `AndroidManifest.xml`
+Arquivo: `app_zeladoria_feira/android/app/src/main/AndroidManifest.xml`
+
+### Permissões Declaradas (antes de `<application>`)
+- `android.permission.INTERNET` — Acesso à API REST na EC2, tiles do OpenStreetMap e imagens do Amazon S3.
+- `android.permission.ACCESS_FINE_LOCATION` — GPS de alta precisão (`LocationAccuracy.high`).
+- `android.permission.ACCESS_COARSE_LOCATION` — Localização aproximada exigida em conjunto no Android moderno.
+- `android.permission.CAMERA` — Captura fotográfica nativa via `image_picker`.
+
+### Atributos da Tag `<application>`
+- `android:label="EcoMapeia Feira"`
+- `android:usesCleartextTraffic="true"` — **Obrigatório** para que o Android permita requisições HTTP sem HTTPS para `http://18.191.141.97:8000`.
+
+---
+
+## 2. Configuração Gradle (`build.gradle.kts` e `settings.gradle.kts`)
+- `namespace` e `applicationId`: `"br.edu.unifan.tcc.app_zeladoria_feira"`
+- `compileSdk`, `minSdk`, `targetSdk`, `ndkVersion`: delegados a `flutter.*`
+- Java / Kotlin target: `JavaVersion.VERSION_17` / `JvmTarget.JVM_17`
+- Android Gradle Plugin (`settings.gradle.kts`): `9.3.1` | Kotlin plugin: `2.4.20`
+- `MainActivity.kt`: `package br.edu.unifan.tcc.app_zeladoria_feira` estendendo `FlutterActivity`
+- **Componentes do Android SDK provisionados automaticamente no build (`C:\Users\Ender\AppData\Local\Android\Sdk`)**:
+  - `Android SDK Platform 36` e `Android SDK Platform 35`
+  - `NDK (Side by side) 28.2.13676358`
+  - `CMake 3.22.1`
+- **Assinatura atual de release (`buildTypes.release`)**: utiliza `signingConfigs.getByName("debug")` para facilitar instalação direta de testes do TCC sem keystore comercial da Play Store.
+
+---
+
+## 3. Remoção das Pastas Desktop (`windows/` e `linux/`)
+
+> [!warning] Por que `windows/` e `linux/` foram removidas?
+> Plugins nativos como `geolocator` e `image_picker` incluem implementações Windows/Linux. Quando `windows/` existe no projeto, o `flutter pub get` tenta criar symlinks em `windows/flutter/ephemeral/.plugin_symlinks` e falha com código `1` (`Building with plugins requires symlink support`) caso o **Modo de Desenvolvedor** do Windows não esteja ativado.
+> Como o MVP é estritamente móvel (Android), a remoção de `windows/` e `linux/` faz o `flutter pub get` concluir com sucesso (`exit code 0`).
+
+---
+
+## 4. Nota para Eventual Build iOS Futuro
+O arquivo `app_zeladoria_feira/ios/Runner/Info.plist` permanece com a configuração padrão gerada pelo template. Se o projeto for compilado para iPhone/iOS no futuro, será necessário adicionar as chaves de privacidade:
+- `NSCameraUsageDescription`
+- `NSLocationWhenInUseUsageDescription`
+
+---
+
+## Notas Relacionadas
+- [[SDK e Pacotes (pubspec)]]
+- [[Contrato da API REST (EC2)]]
+- [[Runbook - Executar, Depurar e Validar no Celular]]

@@ -24,7 +24,10 @@ Voltar ao índice: [[00 - EcoMapeia (MOC)]]
 ## 2. Login e Cadastro (`lib/screens/auth_screen.dart`)
 - Abas **"Entrar"** e **"Criar Conta"** em Material 3 (`#1B5E20`).
 - Suporta banner contextual no topo (ex.: quando acionado pelo botão `"Denunciar Foco"`).
-- Cadastro enxuto (LGPD): apenas `Nome completo` (mín. 3), `E-mail`, `Senha` (mín. 6) e `Confirmar senha`.
+- Cadastro enxuto (LGPD): apenas `Nome completo` (mín. 3), `E-mail`, `Senha` e `Confirmar senha`.
+- **Política de Senha Forte no Cadastro (`AuthScreen.validarSenhaCadastro`)**:
+  - Exige no mínimo **8 caracteres**, ao menos **1 letra maiúscula**, **1 letra minúscula** e **1 caractere especial** (ex.: `@, #, !, _`), com checklist visual interativo em tempo real abaixo do campo.
+  - **Retrocompatibilidade no Login (*Entrar*)**: a aba **Entrar** verifica apenas que o campo de senha não esteja vazio, garantindo que contas antigas criadas antes dessa política continuem acessando normalmente.
 
 ## 3. Minha Conta e Histórico (`lib/screens/conta_screen.dart`)
 - Card superior com avatar de iniciais, dados do cidadão e botão `"Sair"`.

@@ -14,6 +14,38 @@ class AuthScreen extends StatefulWidget {
   final String? mensagemContexto;
   final int abaInicial;
 
+  static final RegExp _regexMaiuscula = RegExp(r'[A-ZÀ-Ý]');
+  static final RegExp _regexMinuscula = RegExp(r'[a-zà-ý]');
+  static final RegExp _regexCaractereEspecial = RegExp(r'[^a-zA-Z0-9À-ÿ\s]');
+
+  static bool possuiTamanhoMinimo(String senha) => senha.length >= 8;
+
+  static bool possuiLetraMaiuscula(String senha) =>
+      _regexMaiuscula.hasMatch(senha);
+
+  static bool possuiLetraMinuscula(String senha) =>
+      _regexMinuscula.hasMatch(senha);
+
+  static bool possuiCaractereEspecial(String senha) =>
+      _regexCaractereEspecial.hasMatch(senha);
+
+  static String? validarSenhaCadastro(String? valor) {
+    final String senha = valor ?? '';
+    if (!possuiTamanhoMinimo(senha)) {
+      return 'A senha deve ter no mínimo 8 caracteres.';
+    }
+    if (!possuiLetraMaiuscula(senha)) {
+      return 'Inclua pelo menos uma letra maiúscula.';
+    }
+    if (!possuiLetraMinuscula(senha)) {
+      return 'Inclua pelo menos uma letra minúscula.';
+    }
+    if (!possuiCaractereEspecial(senha)) {
+      return 'Inclua pelo menos um caractere especial (ex: @, #, !, _).';
+    }
+    return null;
+  }
+
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
@@ -422,14 +454,10 @@ class _AuthScreenState extends State<AuthScreen>
             enabled: !_carregando,
             obscureText: _ocultarCadastroSenha,
             textInputAction: TextInputAction.next,
-            validator: (String? valor) {
-              if (valor == null || valor.length < 6) {
-                return 'A senha deve ter no mínimo 6 caracteres.';
-              }
-              return null;
-            },
+            validator: AuthScreen.validarSenhaCadastro,
             decoration: InputDecoration(
               labelText: 'Senha',
+              errorMaxLines: 2,
               prefixIcon: const Icon(Icons.lock_outline),
               suffixIcon: IconButton(
                 tooltip: _ocultarCadastroSenha
@@ -450,6 +478,14 @@ class _AuthScreenState extends State<AuthScreen>
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
+          ),
+          const SizedBox(height: 10),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _cadastroSenhaController,
+            builder: (BuildContext context, TextEditingValue value, _) {
+              final String senhaAtual = value.text;
+              return _ChecklistRequisitosSenha(senha: senhaAtual);
+            },
           ),
           const SizedBox(height: 14),
           TextFormField(
@@ -529,6 +565,92 @@ class _AuthScreenState extends State<AuthScreen>
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ChecklistRequisitosSenha extends StatelessWidget {
+  const _ChecklistRequisitosSenha({required this.senha});
+
+  final String senha;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'Requisitos da senha:',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF334155),
+            ),
+          ),
+          const SizedBox(height: 6),
+          _ItemRequisitoSenha(
+            atendido: AuthScreen.possuiTamanhoMinimo(senha),
+            texto: 'Mínimo de 8 caracteres',
+          ),
+          const SizedBox(height: 4),
+          _ItemRequisitoSenha(
+            atendido: AuthScreen.possuiLetraMaiuscula(senha),
+            texto: 'Pelo menos uma letra maiúscula',
+          ),
+          const SizedBox(height: 4),
+          _ItemRequisitoSenha(
+            atendido: AuthScreen.possuiLetraMinuscula(senha),
+            texto: 'Pelo menos uma letra minúscula',
+          ),
+          const SizedBox(height: 4),
+          _ItemRequisitoSenha(
+            atendido: AuthScreen.possuiCaractereEspecial(senha),
+            texto: 'Pelo menos um caractere especial (ex: @, #, !, _)',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ItemRequisitoSenha extends StatelessWidget {
+  const _ItemRequisitoSenha({required this.atendido, required this.texto});
+
+  final bool atendido;
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color cor = atendido
+        ? const Color(0xFF15803D)
+        : const Color(0xFF64748B);
+
+    return Row(
+      children: <Widget>[
+        Icon(
+          atendido ? Icons.check_circle : Icons.radio_button_unchecked,
+          size: 15,
+          color: cor,
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            texto,
+            style: TextStyle(
+              fontSize: 12,
+              color: cor,
+              fontWeight: atendido ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

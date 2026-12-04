@@ -56,6 +56,10 @@ Notas diárias vinculadas: [[2026-11-28]] • [[2026-12-04]]
    - *Contexto*: Criação de logo temática própria do EcoMapeia (pino branco de geolocalização integrado a folha ecológica em dois tons de verde sobre fundo verde floresta `#185A1C`).
    - *Resultado*: Gerados todos os ícones `ic_launcher` e `ic_launcher_round` (`mdpi` a `xxxhdpi`), ícone adaptativo Android 8+ (`mipmap-anydpi-v26`), asset interno `assets/icon/ecomapeia_logo.png` exibido no `AppDrawer`, e compilado o novo `app-release.apk` (`51,78 MB`, SHA-256 `9799B7B77F1062A6C381243AA980B19ADFD99A7D3F49F34BC8964583437B541E`).
 
+9. **Política de Senha Forte no Cadastro com Retrocompatibilidade no Login (04/12/2026)**
+   - *Contexto*: Fortalecimento da criação de novas contas sem bloquear usuários já cadastrados anteriormente.
+   - *Decisão*: Aplicar `AuthScreen.validarSenhaCadastro` exclusivamente na aba **Criar Conta** (mínimo 8 caracteres + maiúscula + minúscula + caractere especial, com checklist dinâmico em tempo real), mantendo na aba **Entrar** apenas validação de preenchimento não vazio.
+
 ---
 
 ## Próximos Passos do TCC

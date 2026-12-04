@@ -22,8 +22,9 @@ Voltar ao índice: [[00 - EcoMapeia (MOC)]]
 2. **Regra Anti-Viés (Validação Comunitária Cega)**:
    - **Proibido** exibir contadores públicos de votos, porcentagens ou número de confirmações de terceiros em qualquer tela.
    - Em [[Detalhes da Ocorrencia e Galeria S3]], exibe-se exclusivamente o status individual do voto do próprio usuário autenticado (`"COLETADO"` ou `"PRESENTE"`), limitado a 1 voto por conta por ocorrência.
-3. **Privacidade e Minimização de Dados (LGPD)**:
+3. **Privacidade e Minimização de Dados (LGPD) + Segurança de Credenciais**:
    - O cadastro coleta **apenas** `Nome completo`, `E-mail` e `Senha` (com confirmação).
+   - Novas senhas exigem mínimo de **8 caracteres**, com letra maiúscula, letra minúscula e caractere especial; contas antigas permanecem com login liberado sem bloqueio retroativo.
    - **Proibido** solicitar CPF, telefone ou endereço residencial.
 4. **Fronteiras Rígidas de Escopo**:
    - Sem criação/alteração de backend Python neste repositório e sem dados mockados fixos no app.

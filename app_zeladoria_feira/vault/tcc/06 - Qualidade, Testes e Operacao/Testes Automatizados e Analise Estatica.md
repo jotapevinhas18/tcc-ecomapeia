@@ -40,6 +40,7 @@ Voltar ao índice: [[00 - EcoMapeia (MOC)]]
 - **`DetalhesOcorrenciaSheet` (Alerta + Anti-Viés)**: exibição do *Alerta de Risco (NBR 10.004)* para `BIOLOGICO`, ocultação da seção de validação para visitante e confirmação individual pós-voto para usuário autenticado sem contadores públicos.
 - **`NovaDenunciaSheet`**: seleção manual de categoria e envio com token JWT retornando `ResultadoNovaDenuncia.enviada`.
 - **`AjudaScreen`, `ContatosScreen` e `ContaScreen`**: renderização do guia de Saúde Única, canais Fala Feira `156` / suporte e histórico vazio de *"Minhas Denúncias"*.
+- **`AuthScreen` (Política de Senha e Retrocompatibilidade)**: valida rejeição de senhas fracas no cadastro (`< 8` caracteres, sem maiúscula, sem minúscula ou sem caractere especial), aprovação de senha forte (`Eco@2026`) e login normal de contas antigas com senhas legadas (`123456`).
 
 > [!note] Observação de ambiente Windows no `flutter test`
 > Em sessões com proxy local ativo interceptando `127.0.0.1`, o binário `flutter_tester.exe` pode receber `HTTP 403` ao abrir o WebSocket local de execução de testes. Em terminal local sem interceptação de loopback, basta rodar `flutter test` normalmente.

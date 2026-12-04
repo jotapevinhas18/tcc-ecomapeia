@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:app_zeladoria_feira/models/ocorrencia_model.dart';
 import 'package:app_zeladoria_feira/screens/ajuda_screen.dart';
+import 'package:app_zeladoria_feira/screens/auth_screen.dart';
 import 'package:app_zeladoria_feira/screens/conta_screen.dart';
 import 'package:app_zeladoria_feira/screens/contatos_screen.dart';
 import 'package:app_zeladoria_feira/screens/mapa_principal_screen.dart';
@@ -274,4 +275,63 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'AuthScreen exige senha forte apenas no cadastro e permite login de contas antigas',
+    (WidgetTester tester) async {
+      expect(
+        AuthScreen.validarSenhaCadastro('curta'),
+        'A senha deve ter no mínimo 8 caracteres.',
+      );
+      expect(
+        AuthScreen.validarSenhaCadastro('minusculas@1'),
+        'Inclua pelo menos uma letra maiúscula.',
+      );
+      expect(
+        AuthScreen.validarSenhaCadastro('MAIUSCULAS@1'),
+        'Inclua pelo menos uma letra minúscula.',
+      );
+      expect(
+        AuthScreen.validarSenhaCadastro('SemEspecial1'),
+        'Inclua pelo menos um caractere especial (ex: @, #, !, _).',
+      );
+      expect(AuthScreen.validarSenhaCadastro('Eco@2026'), isNull);
+
+      final MockClient mockClient = MockClient((http.Request request) async {
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode(<String, dynamic>{
+              'access_token': 'jwt_antigo_ok',
+              'token_type': 'bearer',
+              'usuario': <String, dynamic>{
+                'id_usuario': 1,
+                'nome': 'Conta Antiga',
+                'email': 'antiga@email.com',
+              },
+            }),
+          ),
+          200,
+        );
+      });
+      final AuthService authService = AuthService(client: mockClient);
+
+      await tester.pumpWidget(
+        MaterialApp(home: AuthScreen(authService: authService)),
+      );
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'E-mail'),
+        'antiga@email.com',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Senha'),
+        '123456',
+      );
+      await tester.tap(find.text('ENTRAR'));
+      await tester.pumpAndSettle();
+
+      expect(authService.isLoggedIn, isTrue);
+      expect(authService.token, 'jwt_antigo_ok');
+    },
+  );
 }

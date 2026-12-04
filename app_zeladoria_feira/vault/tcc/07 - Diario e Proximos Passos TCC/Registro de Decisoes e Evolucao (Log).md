@@ -6,12 +6,13 @@ tags:
   - evolucao
   - tcc
 setor: diario-e-tcc
-atualizado_em: 2026-11-28
+atualizado_em: 2026-12-04
 ---
 
 # Registro de Decisões e Evolução (Log)
 
 Voltar ao índice: [[00 - EcoMapeia (MOC)]]
+Notas diárias vinculadas: [[2026-11-28]] • [[2026-12-04]]
 
 ---
 
@@ -42,6 +43,18 @@ Voltar ao índice: [[00 - EcoMapeia (MOC)]]
 6. **Geração do APK universal de Release (`app-release.apk`)**
    - *Contexto*: Compilação `flutter build apk --release` executada em `28/11/2026`.
    - *Resultado*: O Gradle instalou automaticamente `Android SDK 35/36`, `NDK 28.2.13676358` e `CMake 3.22.1`, aplicou tree-shaking de 99,7% nas fontes de ícones e gerou `build/app/outputs/flutter-apk/app-release.apk` (`49,33 MB`).
+
+7. **Evolução Cidadã: Autenticação Sob Demanda, LGPD e Validação Anti-Viés (04/12/2026)**
+   - *Contexto*: Expansão do app mantendo abertura direta no mapa para visitantes, adicionando `AuthService` (`SharedPreferences`), `AppDrawer`, `AuthScreen`, `ContaScreen`, `AjudaScreen`, `ContatosScreen` e validação comunitária individual.
+   - *Decisões*:
+     - Zero contadores públicos de votos (apenas `meuVoto` individual do usuário autenticado).
+     - Cadastro enxuto (apenas Nome, E-mail e Senha) em conformidade com a LGPD.
+     - Tratamento centralizado de `HTTP 401` (limpeza automática da sessão + redirecionamento) e `HTTP 409` (bloqueio de segundo voto por ocorrência).
+     - Código Dart 100% sem comentários inline, aprovado sem avisos no `flutter analyze`.
+
+8. **Identidade Visual Temática e Novo APK de Release (04/12/2026)**
+   - *Contexto*: Criação de logo temática própria do EcoMapeia (pino branco de geolocalização integrado a folha ecológica em dois tons de verde sobre fundo verde floresta `#185A1C`).
+   - *Resultado*: Gerados todos os ícones `ic_launcher` e `ic_launcher_round` (`mdpi` a `xxxhdpi`), ícone adaptativo Android 8+ (`mipmap-anydpi-v26`), asset interno `assets/icon/ecomapeia_logo.png` exibido no `AppDrawer`, e compilado o novo `app-release.apk` (`51,78 MB`, SHA-256 `9799B7B77F1062A6C381243AA980B19ADFD99A7D3F49F34BC8964583437B541E`).
 
 ---
 

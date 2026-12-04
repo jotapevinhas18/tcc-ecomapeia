@@ -9,15 +9,27 @@ import 'package:material_ui/material_ui.dart';
 
 import '../constants/categorias_residuos.dart';
 import '../models/ocorrencia_model.dart';
+import '../services/auth_service.dart';
 import '../services/ocorrencia_service.dart';
+import '../widgets/app_drawer.dart';
 import '../widgets/detalhes_ocorrencia_sheet.dart';
 import '../widgets/nova_denuncia_sheet.dart';
+import 'ajuda_screen.dart';
+import 'auth_screen.dart';
+import 'conta_screen.dart';
+import 'contatos_screen.dart';
 
-/// Tela principal do cidadão exibindo o mapa de Feira de Santana e ocorrências reais.
 class MapaPrincipalScreen extends StatefulWidget {
-  const MapaPrincipalScreen({super.key, this.ocorrenciaService});
+  const MapaPrincipalScreen({
+    super.key,
+    this.ocorrenciaService,
+    this.authService,
+    this.validarSessaoNoServidor = true,
+  });
 
   final OcorrenciaService? ocorrenciaService;
+  final AuthService? authService;
+  final bool validarSessaoNoServidor;
 
   @override
   State<MapaPrincipalScreen> createState() => _MapaPrincipalScreenState();
@@ -31,7 +43,9 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
   final ImagePicker _imagePicker = ImagePicker();
 
   late final OcorrenciaService _ocorrenciaService;
-  late final bool _ownsService;
+  late final AuthService _authService;
+  late final bool _ownsOcorrenciaService;
+  late final bool _ownsAuthService;
 
   List<OcorrenciaModel> _ocorrencias = const <OcorrenciaModel>[];
   LatLng? _posicaoUsuario;
@@ -41,16 +55,29 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
   @override
   void initState() {
     super.initState();
-    _ownsService = widget.ocorrenciaService == null;
+    _ownsOcorrenciaService = widget.ocorrenciaService == null;
+    _ownsAuthService = widget.authService == null;
     _ocorrenciaService = widget.ocorrenciaService ?? OcorrenciaService();
-    _carregarOcorrencias();
+    _authService = widget.authService ?? AuthService();
+    _inicializarAplicacao();
+  }
+
+  Future<void> _inicializarAplicacao() async {
+    await _authService.carregarSessao(
+      validarNoServidor: widget.validarSessaoNoServidor,
+    );
+    if (!mounted) return;
+    await _carregarOcorrencias();
   }
 
   @override
   void dispose() {
     _mapController.dispose();
-    if (_ownsService) {
+    if (_ownsOcorrenciaService) {
       _ocorrenciaService.dispose();
+    }
+    if (_ownsAuthService) {
+      _authService.dispose();
     }
     super.dispose();
   }
@@ -64,12 +91,28 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
 
     try {
       final List<OcorrenciaModel> lista = await _ocorrenciaService
-          .listarOcorrencias();
+          .listarOcorrencias(
+            token: _authService.isLoggedIn ? _authService.token : null,
+          );
       if (!mounted) return;
       setState(() {
         _ocorrencias = lista;
       });
     } on OcorrenciaApiException catch (e) {
+      if (e.isNaoAutorizado && _authService.isLoggedIn) {
+        await _authService.logout();
+        if (!mounted) return;
+        setState(() {
+          _carregandoOcorrencias = false;
+        });
+        await _carregarOcorrencias();
+        if (!mounted) return;
+        _exibirSnackBarErro(e.mensagem);
+        await _abrirTelaAuth(
+          mensagemContexto: 'Sua sessão expirou. Faça login novamente.',
+        );
+        return;
+      }
       if (!mounted) return;
       _exibirSnackBarErro(e.mensagem);
     } catch (_) {
@@ -84,6 +127,74 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
         });
       }
     }
+  }
+
+  Future<bool> _abrirTelaAuth({String? mensagemContexto}) async {
+    final bool? autenticado = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => AuthScreen(
+          authService: _authService,
+          mensagemContexto: mensagemContexto,
+        ),
+      ),
+    );
+    if (autenticado == true && mounted) {
+      await _carregarOcorrencias();
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _abrirMinhaConta() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ContaScreen(
+          authService: _authService,
+          ocorrenciaService: _ocorrenciaService,
+          onOcorrenciaAtualizada: _sincronizarOcorrenciaLocal,
+          onLogoutRealizado: _carregarOcorrencias,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _abrirAjuda() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const AjudaScreen()),
+    );
+  }
+
+  Future<void> _abrirContatos() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const ContatosScreen()),
+    );
+  }
+
+  Future<void> _realizarLogoutDrawer() async {
+    await _authService.logout();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Sessão encerrada com sucesso.'),
+          backgroundColor: Color(0xFF1B5E20),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    await _carregarOcorrencias();
+  }
+
+  void _sincronizarOcorrenciaLocal(OcorrenciaModel atualizada) {
+    if (!mounted) return;
+    setState(() {
+      _ocorrencias = _ocorrencias.map((OcorrenciaModel item) {
+        if (item.idOcorrencia == atualizada.idOcorrencia) {
+          return atualizada;
+        }
+        return item;
+      }).toList();
+    });
   }
 
   Future<LatLng?> _obterLocalizacaoAtual() async {
@@ -184,6 +295,19 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
   Future<void> _iniciarFluxoDenuncia() async {
     if (_processandoAcao) return;
 
+    if (!_authService.isLoggedIn) {
+      final bool autenticado = await _abrirTelaAuth(
+        mensagemContexto:
+            'Entre ou crie sua conta gratuita para registrar uma denúncia.',
+      );
+      if (!autenticado || !mounted || !_authService.isLoggedIn) {
+        return;
+      }
+    }
+
+    final String? tokenAtual = _authService.token;
+    if (tokenAtual == null || tokenAtual.isEmpty) return;
+
     setState(() {
       _processandoAcao = true;
     });
@@ -208,27 +332,45 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
         return;
       }
 
-      // Se o usuário cancelar a captura da foto, retorna ao mapa sem exibir erro.
       if (fotoCapturada == null || !mounted) return;
 
-      final bool? enviadaComSucesso = await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        builder: (BuildContext modalContext) {
-          return NovaDenunciaSheet(
-            latitude: pontoAtual.latitude,
-            longitude: pontoAtual.longitude,
-            fotoInicial: fotoCapturada!,
-            ocorrenciaService: _ocorrenciaService,
+      final ResultadoNovaDenuncia? resultado =
+          await showModalBottomSheet<ResultadoNovaDenuncia>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            builder: (BuildContext modalContext) {
+              return NovaDenunciaSheet(
+                latitude: pontoAtual.latitude,
+                longitude: pontoAtual.longitude,
+                fotoInicial: fotoCapturada!,
+                ocorrenciaService: _ocorrenciaService,
+                token: tokenAtual,
+              );
+            },
           );
-        },
-      );
 
-      if (enviadaComSucesso == true && mounted) {
+      if (!mounted) return;
+
+      if (resultado == ResultadoNovaDenuncia.sessaoExpirada) {
+        await _authService.logout();
+        if (!mounted) return;
+        await _carregarOcorrencias();
+        if (!mounted) return;
+        _exibirSnackBarErro(
+          'Sua sessão expirou. Faça login novamente para enviar a denúncia.',
+        );
+        await _abrirTelaAuth(
+          mensagemContexto:
+              'Sua sessão expirou. Entre novamente para concluir sua denúncia.',
+        );
+        return;
+      }
+
+      if (resultado == ResultadoNovaDenuncia.enviada) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Denúncia registrada com sucesso!'),
@@ -259,7 +401,18 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (BuildContext modalContext) {
-        return DetalhesOcorrenciaSheet(ocorrencia: ocorrencia);
+        return DetalhesOcorrenciaSheet(
+          ocorrencia: ocorrencia,
+          authService: _authService,
+          ocorrenciaService: _ocorrenciaService,
+          onOcorrenciaAtualizada: _sincronizarOcorrenciaLocal,
+          onSessaoExpirada: () {
+            _carregarOcorrencias();
+            _abrirTelaAuth(
+              mensagemContexto: 'Sua sessão expirou. Faça login novamente.',
+            );
+          },
+        );
       },
     );
   }
@@ -413,6 +566,14 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
     final bool exibindoProgresso = _carregandoOcorrencias || _processandoAcao;
 
     return Scaffold(
+      drawer: AppDrawer(
+        authService: _authService,
+        onAbrirAuth: _abrirTelaAuth,
+        onAbrirMinhaConta: _abrirMinhaConta,
+        onAbrirAjuda: _abrirAjuda,
+        onAbrirContatos: _abrirContatos,
+        onLogoutConfirmado: _realizarLogoutDrawer,
+      ),
       appBar: AppBar(
         backgroundColor: const Color(0xFF1B5E20),
         foregroundColor: Colors.white,

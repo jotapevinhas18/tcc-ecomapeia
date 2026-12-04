@@ -2,74 +2,57 @@
 tags:
   - ecomapeia
   - http
-  - service
+  - auth
+  - jwt
+  - shared_preferences
   - multipart
-  - utf8
 setor: arquitetura-flutter
-arquivo_fonte: app_zeladoria_feira/lib/services/ocorrencia_service.dart
-atualizado_em: 2026-11-28
+arquivos_fonte:
+  - app_zeladoria_feira/lib/services/auth_service.dart
+  - app_zeladoria_feira/lib/services/ocorrencia_service.dart
+atualizado_em: 2026-12-04
 ---
 
-# Camada de Serviço HTTP (`OcorrenciaService`)
+# Camada de Serviços (`AuthService` & `OcorrenciaService`)
 
 Voltar ao índice: [[00 - EcoMapeia (MOC)]]
 
-Arquivo de origem: `app_zeladoria_feira/lib/services/ocorrencia_service.dart`
-
-Responsável por toda a comunicação REST com o backend na AWS EC2 usando `package:http/http.dart`.
+Toda resposta da API é decodificada com `utf8.decode(response.bodyBytes)` para preservar acentuação em Português do Brasil.
 
 ---
 
-## Decisão de Encoding (UTF-8)
+## 1. `AuthService` (`lib/services/auth_service.dart`)
 
-> [!important] Preservação de acentos em português
-> Todas as respostas HTTP são decodificadas explicitamente com `utf8.decode(response.bodyBytes)` antes do `jsonDecode(...)`, evitando corrupção de acentuação caso o cabeçalho HTTP não especifique `charset=utf-8`.
+Estende `ChangeNotifier` e gerencia o ciclo de vida completo da sessão do cidadão:
 
----
-
-## Métodos Públicos
-
-### 1. `listarOcorrencias()` → `Future<List<OcorrenciaModel>>`
-- Executa `GET` em `ApiConfig.ocorrenciasUri` com header `Accept: application/json` e timeout de `20s`.
-- Exige status `200` e corpo JSON do tipo `List<dynamic>`.
-- Mapeia cada item via `OcorrenciaModel.fromJson`.
-
-### 2. `criarOcorrencia(...)` → `Future<CriacaoOcorrenciaResponse>`
-Parâmetros obrigatórios:
-- `latitude` (`double`) → enviado como `latitude.toString()` (garante separador decimal `.`)
-- `longitude` (`double`) → enviado como `longitude.toString()`
-- `categoriaResiduo` (`String`) → código exato da categoria em [[Classificacao Semiotica (ABNT NBR 10004)]]
-- `descricao` (`String`) → se `descricao.trim().isEmpty`, envia `OcorrenciaService.descricaoPadrao`:
-  `"Foco de descarte irregular reportado via aplicativo"`
-- `fotoPath` (`String`) → anexado como arquivo `foto` via `http.MultipartFile.fromPath`
-
-#### Inferência de Content-Type da Imagem (`_inferirMediaType`)
-- `.png` → `image/png`
-- `.webp` → `image/webp`
-- `.heic` / `.heif` → `image/heic`
-- Demais extensões / padrão câmera → `image/jpeg`
-
-> [!tip] Aceitação de Status HTTP no POST
-> `criarOcorrencia` trata `200` e `201` como sucesso. Se o corpo vier vazio no sucesso, devolve `CriacaoOcorrenciaResponse` padrão sem falhar.
+- **Estado exposto**: `usuario` (`UsuarioModel?`), `token` (`String?`), `isLoggedIn` (`bool`) e `sessaoCarregada` (`bool`).
+- **Persistência local (`SharedPreferences`)**: salva e remove as chaves `access_token`, `id_usuario`, `nome` e `email`.
+- **Métodos principais**:
+  - `carregarSessao({bool validarNoServidor = true})`: restaura sessão local na inicialização do app e sincroniza silenciosamente com `GET /auth/me` (limpando a sessão caso o token tenha expirado com `HTTP 401`, mas preservando-a se o aparelho estiver temporariamente sem rede).
+  - `login({email, senha})` → `POST /auth/login`.
+  - `cadastrar({nome, email, senha})` → `POST /auth/cadastro`.
+  - `atualizarPerfil()` → `GET /auth/me`.
+  - `logout()` → limpa estado em memória, remove chaves do `SharedPreferences` e notifica ouvintes.
+- **Erros (`AuthApiException`)**: extrai mensagens amigáveis tanto de strings (`mensagem`, `detail`, `erro`) quanto de listas de validação `422` do FastAPI.
 
 ---
 
-## Tratamento de Exceções (`OcorrenciaApiException`)
+## 2. `OcorrenciaService` (`lib/services/ocorrencia_service.dart`)
 
-A classe `OcorrenciaApiException` sobrescreve `toString()` para retornar diretamente `mensagem` (sem o prefixo `"Exception: "`), facilitando a exibição direta em `SnackBar` ou banners de erro.
+Gerencia ocorrências e validações comunitárias enviando `Authorization: Bearer <token>` sempre que aplicável:
 
-| Exceção capturada | Mensagem amigável (pt-BR) |
-| :--- | :--- |
-| `TimeoutException` | `"Tempo limite esgotado..."` / `"O envio demorou mais que o esperado..."` |
-| `SocketException` | `"Não foi possível conectar ao servidor..."` / `"Sem conexão com a internet ou servidor indisponível..."` |
-| `http.ClientException` | `"Falha na comunicação com o servidor..."` |
-| `FileSystemException` | `"Não foi possível ler o arquivo da foto capturada."` |
-| `FormatException` | `"Não foi possível interpretar os dados..."` / `"Resposta inesperada do servidor..."` |
-| HTTP `!= 200/201` | Extrai `mensagem` ou `detail` do JSON de erro; fallback com código HTTP |
+- `listarOcorrencias({String? token})`: `GET /ocorrencias` (token opcional; quando enviado, o backend preenche `meu_voto` do usuário).
+- `listarMinhasOcorrencias(String token)`: `GET /ocorrencias/minhas` (token obrigatório).
+- `criarOcorrencia({..., required String token})`: `POST /ocorrencias` (`multipart/form-data`) com `Authorization: Bearer <token>`, campos `latitude`, `longitude`, `categoria_residuo`, `descricao` (fallback `"Foco de descarte irregular reportado via aplicativo"`) e arquivo `foto` com `MediaType` inferido (`image/jpeg`, `image/png`, `image/webp`, `image/heic`).
+- `enviarValidacao({required int idOcorrencia, required bool lixoPresente, required String token})`: `POST /ocorrencias/{id}/validacao` com JSON `{"lixo_presente": lixoPresente}`.
+
+### Tratamento Semântico de Status HTTP (`OcorrenciaApiException`)
+- `e.isNaoAutorizado` (`statusCode == 401`): dispara limpeza de sessão local (`logout()`), `SnackBar` amigável e redirecionamento para `AuthScreen`.
+- `e.isConflito` (`statusCode == 409`): indica que o usuário já votou naquela ocorrência; bloqueia os botões e exibe aviso informativo.
 
 ---
 
 ## Notas Relacionadas
 - [[Contrato da API REST (EC2)]]
 - [[Modelos e Configuracao]]
-- [[Testes Automatizados e Analise Estatica]]
+- [[Autenticacao, Drawer e Telas Complementares]]

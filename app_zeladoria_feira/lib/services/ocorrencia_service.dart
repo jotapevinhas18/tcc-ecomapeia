@@ -7,18 +7,19 @@ import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../models/ocorrencia_model.dart';
 
-/// Exceção amigável para falhas de comunicação com a API REST do EcoMapeia.
 class OcorrenciaApiException implements Exception {
   const OcorrenciaApiException(this.mensagem, {this.statusCode});
 
   final String mensagem;
   final int? statusCode;
 
+  bool get isNaoAutorizado => statusCode == 401;
+  bool get isConflito => statusCode == 409;
+
   @override
   String toString() => mensagem;
 }
 
-/// Serviço responsável pela comunicação HTTP com a API REST na AWS EC2.
 class OcorrenciaService {
   OcorrenciaService({http.Client? client})
     : _client = client ?? http.Client(),
@@ -30,24 +31,53 @@ class OcorrenciaService {
   final http.Client _client;
   final bool _ownsClient;
 
-  /// Busca todas as ocorrências registradas via `GET /ocorrencias`.
-  Future<List<OcorrenciaModel>> listarOcorrencias() async {
+  Future<List<OcorrenciaModel>> listarOcorrencias({String? token}) async {
+    return _buscarListaOcorrencias(
+      uri: ApiConfig.ocorrenciasUri,
+      token: token,
+      erroPadrao: 'Não foi possível carregar as ocorrências',
+    );
+  }
+
+  Future<List<OcorrenciaModel>> listarMinhasOcorrencias(String token) async {
+    return _buscarListaOcorrencias(
+      uri: ApiConfig.minhasOcorrenciasUri,
+      token: token,
+      erroPadrao: 'Não foi possível carregar suas denúncias',
+    );
+  }
+
+  Future<List<OcorrenciaModel>> _buscarListaOcorrencias({
+    required Uri uri,
+    required String erroPadrao,
+    String? token,
+  }) async {
     try {
+      final Map<String, String> headers = <String, String>{
+        'Accept': 'application/json',
+      };
+      if (token != null && token.trim().isNotEmpty) {
+        headers['Authorization'] = 'Bearer ${token.trim()}';
+      }
+
       final http.Response response = await _client
-          .get(
-            ApiConfig.ocorrenciasUri,
-            headers: const <String, String>{'Accept': 'application/json'},
-          )
+          .get(uri, headers: headers)
           .timeout(ApiConfig.timeout);
 
       final String bodyUtf8 = utf8.decode(response.bodyBytes);
+
+      if (response.statusCode == 401) {
+        throw const OcorrenciaApiException(
+          'Sua sessão expirou. Entre novamente na sua conta.',
+          statusCode: 401,
+        );
+      }
 
       if (response.statusCode != 200) {
         throw OcorrenciaApiException(
           _extrairMensagemErro(
             bodyUtf8,
-            fallback:
-                'Não foi possível carregar as ocorrências (HTTP ${response.statusCode}).',
+            fallback: '$erroPadrao (HTTP ${response.statusCode}).',
           ),
           statusCode: response.statusCode,
         );
@@ -56,7 +86,7 @@ class OcorrenciaService {
       final dynamic decoded = jsonDecode(bodyUtf8);
       if (decoded is! List<dynamic>) {
         throw const OcorrenciaApiException(
-          'Formato inesperado recebido do servidor ao listar ocorrências.',
+          'Formato inesperado recebido do servidor.',
         );
       }
 
@@ -68,7 +98,7 @@ class OcorrenciaService {
       rethrow;
     } on TimeoutException {
       throw const OcorrenciaApiException(
-        'Tempo limite esgotado ao carregar os pontos do mapa. Tente novamente.',
+        'Tempo limite esgotado ao comunicar com o servidor. Tente novamente.',
       );
     } on SocketException {
       throw const OcorrenciaApiException(
@@ -85,13 +115,13 @@ class OcorrenciaService {
     }
   }
 
-  /// Envia uma nova ocorrência via `POST /ocorrencias` (`multipart/form-data`).
   Future<CriacaoOcorrenciaResponse> criarOcorrencia({
     required double latitude,
     required double longitude,
     required String categoriaResiduo,
     required String descricao,
     required String fotoPath,
+    required String token,
   }) async {
     final String descricaoTratada = descricao.trim().isEmpty
         ? descricaoPadrao
@@ -104,6 +134,7 @@ class OcorrenciaService {
       );
 
       request.headers['Accept'] = 'application/json';
+      request.headers['Authorization'] = 'Bearer ${token.trim()}';
       request.fields['latitude'] = latitude.toString();
       request.fields['longitude'] = longitude.toString();
       request.fields['categoria_residuo'] = categoriaResiduo;
@@ -126,6 +157,13 @@ class OcorrenciaService {
       ).timeout(ApiConfig.timeout);
 
       final String bodyUtf8 = utf8.decode(response.bodyBytes);
+
+      if (response.statusCode == 401) {
+        throw const OcorrenciaApiException(
+          'Sua sessão expirou. Faça login novamente para enviar a denúncia.',
+          statusCode: 401,
+        );
+      }
 
       if (response.statusCode != 200 && response.statusCode != 201) {
         throw OcorrenciaApiException(
@@ -181,7 +219,96 @@ class OcorrenciaService {
     }
   }
 
-  /// Libera recursos do cliente HTTP quando criado internamente pelo serviço.
+  Future<ValidacaoOcorrenciaResponse> enviarValidacao({
+    required int idOcorrencia,
+    required bool lixoPresente,
+    required String token,
+  }) async {
+    try {
+      final http.Response response = await _client
+          .post(
+            ApiConfig.validacaoOcorrenciaUri(idOcorrencia),
+            headers: <String, String>{
+              'Accept': 'application/json',
+              'Content-Type': 'application/json; charset=utf-8',
+              'Authorization': 'Bearer ${token.trim()}',
+            },
+            body: jsonEncode(<String, dynamic>{
+              'lixo_presente': lixoPresente,
+            }),
+          )
+          .timeout(ApiConfig.timeout);
+
+      final String bodyUtf8 = utf8.decode(response.bodyBytes);
+
+      if (response.statusCode == 401) {
+        throw const OcorrenciaApiException(
+          'Sua sessão expirou. Entre novamente para validar ocorrências.',
+          statusCode: 401,
+        );
+      }
+
+      if (response.statusCode == 409) {
+        throw OcorrenciaApiException(
+          _extrairMensagemErro(
+            bodyUtf8,
+            fallback: 'Você já registrou sua validação para esta ocorrência.',
+          ),
+          statusCode: 409,
+        );
+      }
+
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        throw OcorrenciaApiException(
+          _extrairMensagemErro(
+            bodyUtf8,
+            fallback:
+                'Não foi possível registrar a validação (HTTP ${response.statusCode}).',
+          ),
+          statusCode: response.statusCode,
+        );
+      }
+
+      if (bodyUtf8.trim().isEmpty) {
+        return ValidacaoOcorrenciaResponse(
+          mensagem: 'Validação registrada com sucesso!',
+          meuVoto: lixoPresente ? 'PRESENTE' : 'COLETADO',
+        );
+      }
+
+      final dynamic decoded = jsonDecode(bodyUtf8);
+      if (decoded is Map<String, dynamic>) {
+        return ValidacaoOcorrenciaResponse.fromJson(
+          decoded,
+          lixoPresenteFallback: lixoPresente,
+        );
+      }
+
+      return ValidacaoOcorrenciaResponse(
+        mensagem: 'Validação registrada com sucesso!',
+        meuVoto: lixoPresente ? 'PRESENTE' : 'COLETADO',
+      );
+    } on OcorrenciaApiException {
+      rethrow;
+    } on TimeoutException {
+      throw const OcorrenciaApiException(
+        'Tempo limite esgotado ao enviar sua validação. Tente novamente.',
+      );
+    } on SocketException {
+      throw const OcorrenciaApiException(
+        'Sem conexão com a internet ou servidor indisponível no momento.',
+      );
+    } on http.ClientException {
+      throw const OcorrenciaApiException(
+        'Falha na comunicação ao enviar a validação.',
+      );
+    } on FormatException {
+      throw const OcorrenciaApiException(
+        'Resposta inesperada do servidor ao registrar validação.',
+      );
+    }
+  }
+
   void dispose() {
     if (_ownsClient) {
       _client.close();
@@ -210,13 +337,14 @@ class OcorrenciaService {
     try {
       final dynamic decoded = jsonDecode(bodyUtf8);
       if (decoded is Map<String, dynamic>) {
-        final dynamic mensagem = decoded['mensagem'] ?? decoded['detail'];
+        final dynamic mensagem =
+            decoded['mensagem'] ?? decoded['detail'] ?? decoded['erro'];
         if (mensagem is String && mensagem.trim().isNotEmpty) {
           return mensagem.trim();
         }
       }
     } on FormatException {
-      // Ignora corpo não-JSON e utiliza a mensagem padrão amigável.
+      return fallback;
     }
     return fallback;
   }

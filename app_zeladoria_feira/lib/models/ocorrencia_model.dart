@@ -1,4 +1,3 @@
-/// Modelo de dados representando um foco de descarte irregular retornado pela API.
 class OcorrenciaModel {
   const OcorrenciaModel({
     required this.idOcorrencia,
@@ -9,6 +8,7 @@ class OcorrenciaModel {
     required this.dataHoraRegistro,
     required this.statusColeta,
     required this.fotos,
+    this.meuVoto,
   });
 
   final int idOcorrencia;
@@ -19,8 +19,8 @@ class OcorrenciaModel {
   final String dataHoraRegistro;
   final String statusColeta;
   final List<String> fotos;
+  final String? meuVoto;
 
-  /// Constrói uma instância de [OcorrenciaModel] tratando campos nulos com segurança.
   factory OcorrenciaModel.fromJson(Map<String, dynamic> json) {
     final String statusBruto = _parseString(json['status_coleta']);
     final String descricaoBruta = _parseString(json['descricao']);
@@ -36,10 +36,35 @@ class OcorrenciaModel {
       dataHoraRegistro: _parseString(json['data_hora_registro']),
       statusColeta: statusBruto.isEmpty ? 'PENDENTE' : statusBruto,
       fotos: _parseFotos(json['fotos']),
+      meuVoto: _parseMeuVoto(json['meu_voto']),
     );
   }
 
-  /// Serializa a ocorrência para JSON.
+  OcorrenciaModel copyWith({
+    int? idOcorrencia,
+    double? latitude,
+    double? longitude,
+    String? categoriaResiduo,
+    String? descricao,
+    String? dataHoraRegistro,
+    String? statusColeta,
+    List<String>? fotos,
+    String? meuVoto,
+    bool limparMeuVoto = false,
+  }) {
+    return OcorrenciaModel(
+      idOcorrencia: idOcorrencia ?? this.idOcorrencia,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      categoriaResiduo: categoriaResiduo ?? this.categoriaResiduo,
+      descricao: descricao ?? this.descricao,
+      dataHoraRegistro: dataHoraRegistro ?? this.dataHoraRegistro,
+      statusColeta: statusColeta ?? this.statusColeta,
+      fotos: fotos ?? this.fotos,
+      meuVoto: limparMeuVoto ? null : (meuVoto ?? this.meuVoto),
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
       'id_ocorrencia': idOcorrencia,
@@ -50,6 +75,7 @@ class OcorrenciaModel {
       'data_hora_registro': dataHoraRegistro,
       'status_coleta': statusColeta,
       'fotos': fotos,
+      'meu_voto': meuVoto,
     };
   }
 
@@ -74,6 +100,15 @@ class OcorrenciaModel {
     return value.toString().trim();
   }
 
+  static String? _parseMeuVoto(dynamic value) {
+    if (value == null) return null;
+    final String normalizado = value.toString().trim().toUpperCase();
+    if (normalizado == 'PRESENTE' || normalizado == 'COLETADO') {
+      return normalizado;
+    }
+    return null;
+  }
+
   static List<String> _parseFotos(dynamic value) {
     if (value is! List) return const <String>[];
     return List<String>.unmodifiable(
@@ -85,7 +120,6 @@ class OcorrenciaModel {
   }
 }
 
-/// Resposta retornada pelo endpoint `POST /ocorrencias`.
 class CriacaoOcorrenciaResponse {
   const CriacaoOcorrenciaResponse({
     required this.mensagem,
@@ -103,6 +137,28 @@ class CriacaoOcorrenciaResponse {
       mensagem: msg.isEmpty ? 'Denúncia registrada com sucesso!' : msg,
       idOcorrencia: OcorrenciaModel._parseInt(json['id_ocorrencia']),
       urlFoto: (json['url_foto']?.toString() ?? '').trim(),
+    );
+  }
+}
+
+class ValidacaoOcorrenciaResponse {
+  const ValidacaoOcorrenciaResponse({
+    required this.mensagem,
+    required this.meuVoto,
+  });
+
+  final String mensagem;
+  final String meuVoto;
+
+  factory ValidacaoOcorrenciaResponse.fromJson(
+    Map<String, dynamic> json, {
+    required bool lixoPresenteFallback,
+  }) {
+    final String msg = (json['mensagem']?.toString() ?? '').trim();
+    final String? votoApi = OcorrenciaModel._parseMeuVoto(json['meu_voto']);
+    return ValidacaoOcorrenciaResponse(
+      mensagem: msg.isEmpty ? 'Validação registrada com sucesso!' : msg,
+      meuVoto: votoApi ?? (lixoPresenteFallback ? 'PRESENTE' : 'COLETADO'),
     );
   }
 }

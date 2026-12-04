@@ -6,76 +6,78 @@ tags:
   - indice
 setor: visao-geral
 status: ativo
-atualizado_em: 2026-11-28
+atualizado_em: 2026-12-04
 ---
 
 # EcoMapeia — Segundo Cérebro do Projeto (MOC)
 
 > [!info] Resumo Executivo
-> **EcoMapeia - Zeladoria Urbana (Feira de Santana)** é um aplicativo móvel cidadão desenvolvido em **Flutter (Dart)** para mapeamento colaborativo e denúncia georreferenciada de pontos de descarte irregular de resíduos sólidos no município de Feira de Santana (BA), conectado diretamente a uma API REST em execução na **AWS EC2** com armazenamento fotográfico no **Amazon S3**.
+> **EcoMapeia • Feira de Santana** é um aplicativo móvel de Cidadania Digital (VGI) em **Flutter (Dart)** para mapeamento colaborativo, educação ambiental e validação comunitária sem viés de focos de descarte irregular de resíduos sólidos em Feira de Santana (BA), integrado à API REST na **AWS EC2** e imagens no **Amazon S3**.
 
 ---
 
 ## Mapa de Setores (Navegação)
 
 ### 1. Escopo e Domínio
-- [[Regras de Escopo e Limites do MVP]] — O que faz parte do MVP cidadão e restrições rígidas do projeto.
-- [[Classificacao Semiotica (ABNT NBR 10004)]] — As 5 categorias de resíduos, cores HEX, ícones e base normativa.
+- [[Regras de Escopo e Limites do MVP]] — Abertura livre sem barreira de login, regra anti-viés e privacidade LGPD.
+- [[Classificacao Semiotica (ABNT NBR 10004)]] — As 5 categorias, alto risco sanitário, saúde ocupacional e cores/ícones.
 
 ### 2. Arquitetura e Código Flutter
-- [[Arquitetura Modular (lib)]] — Mapa de pastas, responsabilidades e padrão adotado no `lib/`.
-- [[Modelos e Configuracao]] — `ApiConfig`, `OcorrenciaModel` e `CriacaoOcorrenciaResponse`.
-- [[Camada de Servico HTTP]] — `OcorrenciaService`, tratamento UTF-8, `multipart/form-data` e exceções.
+- [[Arquitetura Modular (lib)]] — Estrutura completa dos módulos, telas, widgets e serviços em `lib/`.
+- [[Modelos e Configuracao]] — `ApiConfig`, `UsuarioModel`, `OcorrenciaModel` (`meuVoto` + `copyWith`) e DTOs.
+- [[Camada de Servico HTTP]] — `AuthService` (`SharedPreferences`) e `OcorrenciaService` (JWT, `401`, `409`).
 
 ### 3. Backend e Contrato de API
-- [[Contrato da API REST (EC2)]] — Endpoints `GET /ocorrencias` e `POST /ocorrencias`, payloads, S3 e segurança.
+- [[Contrato da API REST (EC2)]] — Todos os 7 endpoints REST (`/auth/*`, `/ocorrencias/*` e `/validacao`).
 
 ### 4. Telas e Experiência do Usuário (UI/UX)
-- [[Mapa Principal (MapaPrincipalScreen)]] — OpenStreetMap, marcadores, legenda semiótica e GPS ao vivo.
-- [[Fluxo de Nova Denuncia (Regra dos 3 Cliques)]] — GPS de alta precisão, câmera nativa e `NovaDenunciaSheet`.
-- [[Detalhes da Ocorrencia e Galeria S3]] — `DetalhesOcorrenciaSheet`, status de coleta e zoom em fotos.
+- [[Mapa Principal (MapaPrincipalScreen)]] — Mapa interativo aberto a visitantes, barreira inteligente e `AppDrawer`.
+- [[Fluxo de Nova Denuncia (Regra dos 3 Cliques)]] — Autenticação sob demanda + GPS + câmera + envio JWT.
+- [[Detalhes da Ocorrencia e Galeria S3]] — Faixa de alerta NBR 10.004 e validação comunitária individual sem viés.
+- [[Autenticacao, Drawer e Telas Complementares]] — `AppDrawer`, `AuthScreen`, `ContaScreen`, `AjudaScreen` e `ContatosScreen`.
 
 ### 5. Ambiente Android e Dependências
-- [[Configuracao Android e Permissoes]] — `AndroidManifest.xml`, `build.gradle.kts`, remoção de targets desktop e nota iOS.
-- [[SDK e Pacotes (pubspec)]] — Flutter `3.50.1`, Dart `3.14.0`, pacotes e particularidade `material_ui`.
+- [[Configuracao Android e Permissoes]] — Permissões, `usesCleartextTraffic` e `<queries>` (`tel`/`mailto`).
+- [[SDK e Pacotes (pubspec)]] — Flutter `3.50.1`, `shared_preferences`, `url_launcher`, `flutter_map` e demais pacotes.
 
 ### 6. Qualidade, Testes e Operação
-- [[Testes Automatizados e Analise Estatica]] — Cobertura de `flutter analyze` e `flutter test` (9 testes).
-- [[Runbook - Executar, Depurar e Validar no Celular]] — Comandos USB, checklist pré-teste na EC2 e troubleshooting.
+- [[Testes Automatizados e Analise Estatica]] — Cobertura unitária e de widgets, zero comentários inline e `flutter analyze`.
+- [[Runbook - Executar, Depurar e Validar no Celular]] — Execução via USB, geração de novo APK e troubleshooting.
 
 ### 7. Diário Técnico e TCC
-- [[Registro de Decisoes e Evolucao (Log)]] — ADRs, bugs resolvidos e próximos passos para o TCC.
+- [[Registro de Decisoes e Evolucao (Log)]] — Histórico de evolução arquitetural e próximos passos.
 
 ---
 
-## Visão Arquitetural em Alto Nível
+## Visão Arquitetural Atualizada
 
 ```mermaid
 flowchart LR
-    U["Cidadao (Android)"] --> UI["MapaPrincipalScreen\nNovaDenunciaSheet\nDetalhesOcorrenciaSheet"]
-    UI --> CONST["CategoriasResiduos\n(ABNT NBR 10.004)"]
-    UI --> GPS["Geolocator\n(GPS Alta Precisao)"]
-    UI --> CAM["ImagePicker\n(Camera Nativa)"]
-    UI --> SVC["OcorrenciaService\n(http + utf8)"]
-    SVC --> CFG["ApiConfig\nhttp://18.191.141.97:8000"]
-    SVC <-->|"GET / POST multipart"| EC2["API REST (AWS EC2)"]
-    EC2 --> S3["Amazon S3\n(tcc-residuos-feira)"]
-    UI -->|"Tiles OSM"| OSM["tile.openstreetmap.org"]
-    UI -->|"Image.network"| S3
+    U["Visitante / Cidadao Logado"] --> MAP["MapaPrincipalScreen\n+ AppDrawer"]
+    MAP --> AUTH_UI["AuthScreen / ContaScreen"]
+    MAP --> EDU_UI["AjudaScreen / ContatosScreen"]
+    MAP --> SHEETS["NovaDenunciaSheet\nDetalhesOcorrenciaSheet"]
+    AUTH_UI --> AUTH_SVC["AuthService\n(ChangeNotifier + SharedPreferences)"]
+    MAP --> AUTH_SVC
+    SHEETS --> OCOR_SVC["OcorrenciaService\n(JWT Bearer + UTF-8)"]
+    MAP --> OCOR_SVC
+    AUTH_SVC <-->|"POST /auth/*, GET /auth/me"| EC2["API REST (AWS EC2)"]
+    OCOR_SVC <-->|"GET/POST /ocorrencias + /validacao"| EC2
+    EC2 --> S3["Amazon S3"]
 ```
 
 ---
 
-## Status Atual do Projeto
+## Status Atual do Projeto (`04/12/2026`)
 
 | Item | Estado | Observação |
 | :--- | :--- | :--- |
-| Projeto Flutter | Concluído | Criado em `app_zeladoria_feira/` |
-| Configuração Android | Concluído | Permissões + `usesCleartextTraffic="true"` |
-| Análise Estática | Aprovado | `flutter analyze` → `No issues found!` |
-| Suíte de Testes | Aprovado | `flutter test` → 9/9 passando (mocks locais) |
-| Build APK Android | Concluído | `build/app/outputs/flutter-apk/app-release.apk` (`49,33 MB`) |
-| Teste em Aparelho Físico | Pendente (usuário) | Ver [[Runbook - Executar, Depurar e Validar no Celular]] |
+| Autenticação Sob Demanda & LGPD | Concluído | `AuthService` (`SharedPreferences`) + `AuthScreen` enxuta |
+| Menu Lateral & Telas Cidadãs | Concluído | `AppDrawer`, `ContaScreen`, `AjudaScreen`, `ContatosScreen` |
+| Validação Comunitária Anti-Viés | Concluído | Confirmação individual (`meuVoto`), sem contadores públicos |
+| Identidade Visual / Logo Temática | Concluído | Ícones `mipmap-*`, adaptativo Android 8+ e `assets/icon/ecomapeia_logo.png` |
+| Análise Estática (`flutter analyze`) | Aprovado | `No issues found!` (zero comentários inline em todos os `.dart`) |
+| Build APK Android Release | Concluído | `build/app/outputs/flutter-apk/app-release.apk` (`51,78 MB`) |
 
-> [!warning] Lembrete antes de demonstrar ou testar no celular
-> Verifique se o servidor na AWS EC2 (`http://18.191.141.97:8000/ocorrencias`) está respondendo antes de rodar no smartphone conectado via USB. Consulte [[Contrato da API REST (EC2)]].
+> [!warning] Lembrete antes de demonstrar ou testar em campo
+> Confirme que a API na AWS EC2 (`http://18.191.141.97:8000/ocorrencias`) está ativa antes de abrir o app no celular. Veja [[Runbook - Executar, Depurar e Validar no Celular]].

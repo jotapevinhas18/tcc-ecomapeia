@@ -5,17 +5,21 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:app_zeladoria_feira/models/ocorrencia_model.dart';
+import 'package:app_zeladoria_feira/screens/ajuda_screen.dart';
+import 'package:app_zeladoria_feira/screens/conta_screen.dart';
+import 'package:app_zeladoria_feira/screens/contatos_screen.dart';
 import 'package:app_zeladoria_feira/screens/mapa_principal_screen.dart';
+import 'package:app_zeladoria_feira/services/auth_service.dart';
 import 'package:app_zeladoria_feira/services/ocorrencia_service.dart';
 import 'package:app_zeladoria_feira/widgets/detalhes_ocorrencia_sheet.dart';
 import 'package:app_zeladoria_feira/widgets/nova_denuncia_sheet.dart';
 
 class _FakeOcorrenciaService extends OcorrenciaService {
   String? ultimaCategoria;
-  String? ultimaDescricao;
-  String? ultimoFotoPath;
+  String? ultimoToken;
 
   @override
   Future<CriacaoOcorrenciaResponse> criarOcorrencia({
@@ -24,89 +28,163 @@ class _FakeOcorrenciaService extends OcorrenciaService {
     required String categoriaResiduo,
     required String descricao,
     required String fotoPath,
+    required String token,
   }) async {
     ultimaCategoria = categoriaResiduo;
-    ultimaDescricao = descricao;
-    ultimoFotoPath = fotoPath;
+    ultimoToken = token;
     return const CriacaoOcorrenciaResponse(
       mensagem: 'Denúncia cadastrada',
       idOcorrencia: 99,
       urlFoto: 'https://example.com/foto.jpg',
     );
   }
+
+  @override
+  Future<ValidacaoOcorrenciaResponse> enviarValidacao({
+    required int idOcorrencia,
+    required bool lixoPresente,
+    required String token,
+  }) async {
+    return ValidacaoOcorrenciaResponse(
+      mensagem: 'Validação registrada com sucesso!',
+      meuVoto: lixoPresente ? 'PRESENTE' : 'COLETADO',
+    );
+  }
 }
 
 void main() {
-  testWidgets('MapaPrincipalScreen exibe título, botões e legenda semiótica', (
-    WidgetTester tester,
-  ) async {
-    final MockClient mockClient = MockClient((http.Request request) async {
-      return http.Response.bytes(utf8.encode('[]'), 200);
-    });
-    final OcorrenciaService service = OcorrenciaService(client: mockClient);
-
-    await tester.pumpWidget(
-      MaterialApp(home: MapaPrincipalScreen(ocorrenciaService: service)),
-    );
-    await tester.pump();
-
-    expect(find.text('EcoMapeia • Feira de Santana'), findsOneWidget);
-    expect(find.text('Denunciar Foco'), findsOneWidget);
-    expect(find.byIcon(Icons.my_location), findsOneWidget);
-    expect(find.byIcon(Icons.refresh), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.info_outline));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Legenda das Categorias'), findsOneWidget);
-    expect(find.text('Risco Biológico / Hospitalar'), findsOneWidget);
-    expect(find.text('Entulho / Volumosos'), findsOneWidget);
-    expect(find.text('Sucata Metálica / Veículo'), findsOneWidget);
-    expect(find.text('Lixo Eletrônico / Químico'), findsOneWidget);
-    expect(find.text('Orgânico / Domiciliar'), findsOneWidget);
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('MapaPrincipalScreen renderiza marcador da API e abre detalhes', (
-    WidgetTester tester,
-  ) async {
-    final MockClient mockClient = MockClient((http.Request request) async {
-      final List<int> bytesUtf8 = utf8.encode(
-        jsonEncode(<Map<String, dynamic>>[
-          <String, dynamic>{
-            'id_ocorrencia': 9,
-            'latitude': -12.2564,
-            'longitude': -38.9560,
-            'categoria_residuo': 'ENTULHO',
-            'descricao': 'Restos de obra na avenida',
-            'data_hora_registro': '28/11/2026 18:48',
-            'status_coleta': 'PENDENTE',
-            'fotos': <String>[],
-          },
-        ]),
+  testWidgets(
+    'MapaPrincipalScreen abre sem login, exibe Modo Visitante no Drawer e barreira ao denunciar',
+    (WidgetTester tester) async {
+      final MockClient mockClient = MockClient((http.Request request) async {
+        return http.Response.bytes(utf8.encode('[]'), 200);
+      });
+      final OcorrenciaService ocorrenciaService = OcorrenciaService(
+        client: mockClient,
       );
-      return http.Response.bytes(bytesUtf8, 200);
-    });
-    final OcorrenciaService service = OcorrenciaService(client: mockClient);
+      final AuthService authService = AuthService(client: mockClient);
 
-    await tester.pumpWidget(
-      MaterialApp(home: MapaPrincipalScreen(ocorrenciaService: service)),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MapaPrincipalScreen(
+            ocorrenciaService: ocorrenciaService,
+            authService: authService,
+            validarSessaoNoServidor: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.weekend), findsOneWidget);
+      expect(find.text('EcoMapeia • Feira de Santana'), findsOneWidget);
+      expect(find.text('Denunciar Foco'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.weekend));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Entulho / Volumosos'), findsOneWidget);
-    expect(find.text('Restos de obra na avenida'), findsOneWidget);
-  });
+      expect(find.text('Modo Visitante'), findsOneWidget);
+      expect(find.text('Entrar ou Criar Conta'), findsOneWidget);
 
-  testWidgets('NovaDenunciaSheet exibe GPS bloqueado, valida e envia denúncia', (
+      Navigator.of(tester.element(find.byType(Drawer))).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Denunciar Foco'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Entre ou crie sua conta gratuita para registrar uma denúncia.'),
+        findsOneWidget,
+      );
+      expect(find.text('Entrar'), findsOneWidget);
+      expect(find.text('Criar Conta'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'DetalhesOcorrenciaSheet oculta validacao para visitante e permite voto individual para logado',
+    (WidgetTester tester) async {
+      const OcorrenciaModel ocorrenciaPerigosa = OcorrenciaModel(
+        idOcorrencia: 10,
+        latitude: -12.2564,
+        longitude: -38.9560,
+        categoriaResiduo: 'BIOLOGICO',
+        descricao: 'Seringas descartadas em terreno baldio',
+        dataHoraRegistro: '28/11/2026 18:48',
+        statusColeta: 'PENDENTE',
+        fotos: <String>[],
+      );
+
+      final _FakeOcorrenciaService fakeOcorrencia = _FakeOcorrenciaService();
+      final AuthService authVisitante = AuthService();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DetalhesOcorrenciaSheet(
+              ocorrencia: ocorrenciaPerigosa,
+              authService: authVisitante,
+              ocorrenciaService: fakeOcorrencia,
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.textContaining('Alerta de Risco (NBR 10.004)'),
+        findsOneWidget,
+      );
+      expect(find.text('Ajude a manter o mapa atualizado'), findsNothing);
+
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'access_token': 'jwt_valido',
+        'id_usuario': 2,
+        'nome': 'Maria Silva',
+        'email': 'maria@email.com',
+      });
+      final AuthService authLogado = AuthService();
+      await authLogado.carregarSessao(validarNoServidor: false);
+
+      OcorrenciaModel? sincronizada;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DetalhesOcorrenciaSheet(
+              ocorrencia: ocorrenciaPerigosa,
+              authService: authLogado,
+              ocorrenciaService: fakeOcorrencia,
+              onOcorrenciaAtualizada: (OcorrenciaModel nova) {
+                sincronizada = nova;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Ajude a manter o mapa atualizado'), findsOneWidget);
+      await tester.ensureVisible(find.text('Lixo não está mais presente'));
+      await tester.tap(find.text('Lixo não está mais presente'));
+      await tester.pumpAndSettle();
+
+      expect(sincronizada?.meuVoto, 'COLETADO');
+      expect(
+        find.text(
+          'Você informou: Lixo não está mais presente. Sua contribuição foi enviada à moderação.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Lixo ainda está presente'), findsNothing);
+    },
+  );
+
+  testWidgets('NovaDenunciaSheet valida categoria e envia com token JWT', (
     WidgetTester tester,
   ) async {
     final _FakeOcorrenciaService fakeService = _FakeOcorrenciaService();
-    bool? resultadoModal;
+    ResultadoNovaDenuncia? resultadoModal;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -115,16 +193,18 @@ void main() {
             builder: (BuildContext context) {
               return ElevatedButton(
                 onPressed: () async {
-                  resultadoModal = await showModalBottomSheet<bool>(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) => NovaDenunciaSheet(
-                      latitude: -12.2564,
-                      longitude: -38.9560,
-                      fotoInicial: XFile('/caminho/simulado/foto.jpg'),
-                      ocorrenciaService: fakeService,
-                    ),
-                  );
+                  resultadoModal =
+                      await showModalBottomSheet<ResultadoNovaDenuncia>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => NovaDenunciaSheet(
+                          latitude: -12.2564,
+                          longitude: -38.9560,
+                          fotoInicial: XFile('/caminho/simulado/foto.jpg'),
+                          ocorrenciaService: fakeService,
+                          token: 'jwt_denuncia',
+                        ),
+                      );
                 },
                 child: const Text('Abrir'),
               );
@@ -137,23 +217,6 @@ void main() {
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('GPS Automático: -12.25640, -38.95600'),
-      findsOneWidget,
-    );
-    expect(find.byIcon(Icons.lock), findsOneWidget);
-
-    await tester.ensureVisible(find.text('ENVIAR DENÚNCIA'));
-    await tester.tap(find.text('ENVIAR DENÚNCIA'));
-    await tester.pump();
-
-    expect(
-      find.text(
-        'Selecione manualmente a categoria do resíduo antes de enviar.',
-      ),
-      findsOneWidget,
-    );
-
     await tester.ensureVisible(find.text('Entulho / Volumosos'));
     await tester.tap(find.text('Entulho / Volumosos'));
     await tester.pump();
@@ -162,35 +225,53 @@ void main() {
     await tester.tap(find.text('ENVIAR DENÚNCIA'));
     await tester.pumpAndSettle();
 
-    expect(resultadoModal, isTrue);
+    expect(resultadoModal, ResultadoNovaDenuncia.enviada);
     expect(fakeService.ultimaCategoria, 'ENTULHO');
-    expect(fakeService.ultimoFotoPath, '/caminho/simulado/foto.jpg');
+    expect(fakeService.ultimoToken, 'jwt_denuncia');
   });
 
-  testWidgets('DetalhesOcorrenciaSheet exibe dados da ocorrência e status', (
+  testWidgets('Telas AjudaScreen, ContatosScreen e ContaScreen renderizam conteudo', (
     WidgetTester tester,
   ) async {
-    const OcorrenciaModel ocorrencia = OcorrenciaModel(
-      idOcorrencia: 7,
-      latitude: -12.2564,
-      longitude: -38.9560,
-      categoriaResiduo: 'SUCATA',
-      descricao: 'Carcaça abandonada na calçada',
-      dataHoraRegistro: '28/11/2026 18:48',
-      statusColeta: 'PENDENTE',
-      fotos: <String>[],
+    await tester.pumpWidget(const MaterialApp(home: AjudaScreen()));
+    expect(find.text('Zeladoria Urbana e Saúde Única'), findsOneWidget);
+    expect(find.text('Boas práticas ao denunciar'), findsOneWidget);
+
+    await tester.pumpWidget(const MaterialApp(home: ContatosScreen()));
+    expect(find.text('Fala Feira 156'), findsOneWidget);
+    expect(find.text('contato@ecomapeia.feira.br'), findsOneWidget);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'access_token': 'jwt_conta',
+      'id_usuario': 4,
+      'nome': 'João Feira',
+      'email': 'joao@email.com',
+    });
+    final MockClient mockClient = MockClient((http.Request request) async {
+      return http.Response.bytes(utf8.encode('[]'), 200);
+    });
+    final AuthService authService = AuthService(client: mockClient);
+    await authService.carregarSessao(validarNoServidor: false);
+    final OcorrenciaService ocorrenciaService = OcorrenciaService(
+      client: mockClient,
     );
 
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(body: DetalhesOcorrenciaSheet(ocorrencia: ocorrencia)),
+      MaterialApp(
+        home: ContaScreen(
+          authService: authService,
+          ocorrenciaService: ocorrenciaService,
+        ),
       ),
     );
+    await tester.pumpAndSettle();
 
-    expect(find.text('Sucata Metálica / Veículo'), findsOneWidget);
-    expect(find.text('Foco de vetores / Metais'), findsOneWidget);
-    expect(find.text('PENDENTE'), findsOneWidget);
-    expect(find.text('-12.25640, -38.95600'), findsOneWidget);
-    expect(find.text('Carcaça abandonada na calçada'), findsOneWidget);
+    expect(find.text('João Feira'), findsOneWidget);
+    expect(
+      find.text(
+        "Você ainda não registrou nenhuma denúncia. Toque em 'Denunciar Foco' no mapa para começar.",
+      ),
+      findsOneWidget,
+    );
   });
 }

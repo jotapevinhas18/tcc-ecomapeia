@@ -7,7 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../constants/categorias_residuos.dart';
 import '../services/ocorrencia_service.dart';
 
-/// Modal/BottomSheet para finalização da denúncia após captura de GPS e foto.
+enum ResultadoNovaDenuncia { enviada, sessaoExpirada }
+
 class NovaDenunciaSheet extends StatefulWidget {
   const NovaDenunciaSheet({
     super.key,
@@ -15,6 +16,7 @@ class NovaDenunciaSheet extends StatefulWidget {
     required this.longitude,
     required this.fotoInicial,
     required this.ocorrenciaService,
+    required this.token,
     this.capturarFotoOverride,
   });
 
@@ -22,6 +24,7 @@ class NovaDenunciaSheet extends StatefulWidget {
   final double longitude;
   final XFile fotoInicial;
   final OcorrenciaService ocorrenciaService;
+  final String token;
   final Future<XFile?> Function()? capturarFotoOverride;
 
   @override
@@ -97,12 +100,17 @@ class _NovaDenunciaSheetState extends State<NovaDenunciaSheet> {
         categoriaResiduo: _categoriaSelecionada!,
         descricao: _observacaoController.text,
         fotoPath: _fotoAtual.path,
+        token: widget.token,
       );
 
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(ResultadoNovaDenuncia.enviada);
     } on OcorrenciaApiException catch (e) {
       if (!mounted) return;
+      if (e.isNaoAutorizado) {
+        Navigator.of(context).pop(ResultadoNovaDenuncia.sessaoExpirada);
+        return;
+      }
       setState(() {
         _enviando = false;
         _mensagemErro = e.mensagem;

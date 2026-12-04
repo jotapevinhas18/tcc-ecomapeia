@@ -3,7 +3,7 @@ tags:
   - ecomapeia
   - inicio
 setor: visao-geral
-atualizado_em: 2026-11-28
+atualizado_em: 2026-12-04
 ---
 
 # Bem-vindo ao Cofre EcoMapeia (TCC)

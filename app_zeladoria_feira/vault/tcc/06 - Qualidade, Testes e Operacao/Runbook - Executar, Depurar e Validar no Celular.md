@@ -6,7 +6,7 @@ tags:
   - usb
   - troubleshooting
 setor: qualidade-e-operacao
-atualizado_em: 2026-11-28
+atualizado_em: 2026-12-04
 ---
 
 # Runbook — Executar, Depurar e Validar no Celular
@@ -54,10 +54,10 @@ C:\Users\Ender\develop\flutter\bin\flutter.bat test
 C:\Users\Ender\develop\flutter\bin\flutter.bat build apk --release
 ```
 
-### APK de Release Já Gerado
+### APK de Release Já Gerado (Com Logo Temática e Novos Módulos)
 - **Caminho**: `app_zeladoria_feira/build/app/outputs/flutter-apk/app-release.apk`
-- **Tamanho**: `49,33 MB` (`51.725.572` bytes)
-- **SHA-256**: `1924ED645A21FBD5334BA3FE706B0FC95FE2101B109C30729D7E16AB4873243D`
+- **Tamanho**: `51,78 MB` (`54.291.915` bytes)
+- **SHA-256**: `9799B7B77F1062A6C381243AA980B19ADFD99A7D3F49F34BC8964583437B541E`
 - **Como instalar em qualquer Android**:
   1. **Sem cabo USB**: envie o arquivo `app-release.apk` para o celular (Google Drive, WhatsApp, Telegram ou cabo de transferência de arquivos), toque nele no gerenciador de arquivos e autorize *"Instalar apps desconhecidos"*. Se o Google Play Protect avisar sobre desenvolvedor não reconhecido (por estar assinado com chave de debug local), toque em *"Mais detalhes"* → *"Instalar assim mesmo"*.
   2. **Via ADB (USB)**:
@@ -77,10 +77,12 @@ C:\Users\Ender\develop\flutter\bin\flutter.bat build apk --release
    - Selecionar uma das 5 categorias manualmente.
    - Testar envio com e sem observação preenchida.
    - Confirmar `SnackBar` verde `"Denúncia registrada com sucesso!"`, recarregamento da AWS e novo marcador no mapa.
-4. **Detalhes e Evidência no S3**:
-   - Tocar no marcador recém-criado.
-   - Conferir categoria, subtítulo NBR, badge de status, coordenadas (5 casas) e miniatura carregada do S3.
-   - Tocar na foto para abrir em tela cheia e testar gesto de pinça (`InteractiveViewer`).
+4. **Detalhes, Alerta NBR e Validação Comunitária**:
+   - Tocar no marcador recém-criado (e em um de `BIOLOGICO` ou `ELETRONICO` para conferir o *Alerta de Risco*).
+   - Conferir categoria, subtítulo NBR, badge de status, coordenadas (5 casas) e miniatura carregada do S3 com zoom (`InteractiveViewer`).
+   - Testar validação comunitária logado (`"Lixo não está mais presente"` / `"Lixo ainda está presente"`) e verificar o card individual de confirmação sem contador público.
+5. **Menu Lateral, Minha Conta, Ajuda e Contatos**:
+   - Conferir *Modo Visitante* vs avatar de iniciais após login, histórico em *Minhas Denúncias* (`RefreshIndicator`), guia *Ajuda e Categorias* e botões do *Fala Feira 156* em *Contatos Úteis*.
 
 ---
 

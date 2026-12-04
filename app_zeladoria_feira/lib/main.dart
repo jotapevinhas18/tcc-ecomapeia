@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'screens/mapa_principal_screen.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const EcoMapeiaApp());
 }
 
-/// Aplicativo móvel EcoMapeia - Zeladoria Urbana (Feira de Santana).
 class EcoMapeiaApp extends StatelessWidget {
   const EcoMapeiaApp({super.key});
 

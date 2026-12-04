@@ -9,7 +9,7 @@ setor: ambiente-e-dependencias
 arquivos_fonte:
   - app_zeladoria_feira/android/app/src/main/AndroidManifest.xml
   - app_zeladoria_feira/android/app/build.gradle.kts
-atualizado_em: 2026-11-28
+atualizado_em: 2026-12-04
 ---
 
 # Configuração Android e Permissões
@@ -27,9 +27,11 @@ Arquivo: `app_zeladoria_feira/android/app/src/main/AndroidManifest.xml`
 - `android.permission.ACCESS_COARSE_LOCATION` — Localização aproximada exigida em conjunto no Android moderno.
 - `android.permission.CAMERA` — Captura fotográfica nativa via `image_picker`.
 
-### Atributos da Tag `<application>`
+### Atributos da Tag `<application>` e Ícone Temático
 - `android:label="EcoMapeia Feira"`
+- `android:icon="@mipmap/ic_launcher"` e `android:roundIcon="@mipmap/ic_launcher_round"` — Logo temática personalizada (pino branco de geolocalização integrado a folha ecológica sobre fundo verde `#185A1C`) gerada em todas as densidades `mipmap-*`, com ícone adaptativo Android 8+ em `mipmap-anydpi-v26/` e asset `assets/icon/ecomapeia_logo.png`.
 - `android:usesCleartextTraffic="true"` — **Obrigatório** para que o Android permita requisições HTTP sem HTTPS para `http://18.191.141.97:8000`.
+- `<queries>` declarando intents `tel` (`VIEW`/`DIAL`) e `mailto` (`SENDTO`) para funcionamento do `url_launcher` no Android 11+.
 
 ---
 

@@ -22,7 +22,7 @@ Voltar ao índice: [[00 - EcoMapeia (MOC)]]
 
 Centraliza a URL base, o timeout e todas as URIs consumidas pelos serviços:
 
-- `ApiConfig.baseUrl`: `'http://18.191.141.97:8000'`
+- `ApiConfig.baseUrl`: `'http://18.217.178.170:8000'`
 - `ApiConfig.timeout`: `Duration(seconds: 20)`
 - `authCadastroUri`: `POST /auth/cadastro`
 - `authLoginUri`: `POST /auth/login`

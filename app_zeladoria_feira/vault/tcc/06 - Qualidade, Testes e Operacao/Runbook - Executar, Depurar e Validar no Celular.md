@@ -18,7 +18,7 @@ Voltar ao índice: [[00 - EcoMapeia (MOC)]]
 ## 1. Checklist Pré-Execução
 
 1. **Verificar API na AWS EC2**:
-   - Abra `http://18.191.141.97:8000/ocorrencias` no navegador do PC (ou use `curl.exe http://18.191.141.97:8000/ocorrencias`) para garantir que o processo do backend (ex: `nohup`) está respondendo HTTP `200`.
+   - Abra `http://18.217.178.170:8000/ocorrencias` no navegador do PC (ou use `curl.exe http://18.217.178.170:8000/ocorrencias`) para garantir que o processo do backend (ex: `nohup`) está respondendo HTTP `200`.
 2. **Preparar o smartphone Android**:
    - Ativar **Opções do desenvolvedor** → **Depuração USB**.
    - Conectar o cabo USB e aceitar a solicitação *"Permitir depuração USB"* na tela do celular.
@@ -90,7 +90,7 @@ C:\Users\Ender\develop\flutter\bin\flutter.bat build apk --release
 
 | Sintoma | Causa Provável | Solução |
 | :--- | :--- | :--- |
-| Erro de rede / timeout logo ao abrir | Backend EC2 parado, porta `8000` fechada no Security Group ou celular sem internet | Testar `http://18.191.141.97:8000/ocorrencias` no navegador; checar processo `nohup` na EC2 |
+| Erro de rede / timeout logo ao abrir | Backend EC2 parado, porta `8000` fechada no Security Group ou celular sem internet | Testar `http://18.217.178.170:8000/ocorrencias` no navegador; checar processo `nohup` na EC2 |
 | `CLEARTEXT communication not permitted` | Falta de `usesCleartextTraffic` | Já configurado em [[Configuracao Android e Permissoes]]; faça `flutter clean` + rebuild se instalou versão antiga |
 | `Building with plugins requires symlink support` | Pasta `windows/` recriada sem Modo de Desenvolvedor | Garantir que não existam pastas `windows/` ou `linux/`, ou habilitar Modo de Desenvolvedor no Windows |
 | Foto falha ao carregar no detalhe | URL do S3 expirada/inválida ou aparelho offline | Conferir `fotos` retornado no `GET /ocorrencias` e conectividade HTTPS do celular |

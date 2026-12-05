@@ -78,9 +78,26 @@ class AppDrawer extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               const Expanded(
-                child: Text(
-                  'Sobre o EcoMapeia',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      'Sobre o EcoMapeia',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      'Versão 1.0',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF64748B),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -91,7 +108,7 @@ class AppDrawer extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'O EcoMapeia • Feira de Santana é uma iniciativa de Cidadania Digital baseada em Informação Geográfica Voluntária (VGI) voltada ao monitoramento colaborativo de focos de descarte irregular de resíduos sólidos urbanos em Feira de Santana - BA.',
+                  'O EcoMapeia é uma iniciativa de Cidadania Digital baseada em Informação Geográfica Voluntária (VGI), voltada ao monitoramento colaborativo de focos de descarte irregular de resíduos sólidos em ambientes urbanos.',
                   style: TextStyle(
                     fontSize: 14,
                     color: Color(0xFF1E293B),
@@ -100,7 +117,7 @@ class AppDrawer extends StatelessWidget {
                 ),
                 SizedBox(height: 12),
                 Text(
-                  'Por meio de georreferenciamento automático, registro fotográfico e classificação semiótica alinhada à ABNT NBR 10.004 e à Política Nacional de Resíduos Sólidos (Lei nº 12.305/2010), o aplicativo apoia a zeladoria urbana, a vigilância ambiental e a Saúde Única.',
+                  'Por meio de georreferenciamento automático, registro fotográfico e classificação semiótica alinhada à ABNT NBR 10.004 e à Política Nacional de Resíduos Sólidos (Lei nº 12.305/2010), o aplicativo apoia a zeladoria em ambientes urbanos, a vigilância ambiental e a Saúde Única.',
                   style: TextStyle(
                     fontSize: 13.5,
                     color: Color(0xFF475569),

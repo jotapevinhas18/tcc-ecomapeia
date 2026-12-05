@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/auth_service.dart';
+import '../utils/seguranca_validators.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({
@@ -14,37 +15,20 @@ class AuthScreen extends StatefulWidget {
   final String? mensagemContexto;
   final int abaInicial;
 
-  static final RegExp _regexMaiuscula = RegExp(r'[A-ZÀ-Ý]');
-  static final RegExp _regexMinuscula = RegExp(r'[a-zà-ý]');
-  static final RegExp _regexCaractereEspecial = RegExp(r'[^a-zA-Z0-9À-ÿ\s]');
-
-  static bool possuiTamanhoMinimo(String senha) => senha.length >= 8;
+  static bool possuiTamanhoMinimo(String senha) =>
+      SegurancaValidators.possuiTamanhoMinimoCadastro(senha);
 
   static bool possuiLetraMaiuscula(String senha) =>
-      _regexMaiuscula.hasMatch(senha);
+      SegurancaValidators.possuiLetraMaiuscula(senha);
 
   static bool possuiLetraMinuscula(String senha) =>
-      _regexMinuscula.hasMatch(senha);
+      SegurancaValidators.possuiLetraMinuscula(senha);
 
   static bool possuiCaractereEspecial(String senha) =>
-      _regexCaractereEspecial.hasMatch(senha);
+      SegurancaValidators.possuiCaractereEspecial(senha);
 
-  static String? validarSenhaCadastro(String? valor) {
-    final String senha = valor ?? '';
-    if (!possuiTamanhoMinimo(senha)) {
-      return 'A senha deve ter no mínimo 8 caracteres.';
-    }
-    if (!possuiLetraMaiuscula(senha)) {
-      return 'Inclua pelo menos uma letra maiúscula.';
-    }
-    if (!possuiLetraMinuscula(senha)) {
-      return 'Inclua pelo menos uma letra minúscula.';
-    }
-    if (!possuiCaractereEspecial(senha)) {
-      return 'Inclua pelo menos um caractere especial (ex: @, #, !, _).';
-    }
-    return null;
-  }
+  static String? validarSenhaCadastro(String? valor) =>
+      SegurancaValidators.validarSenhaCadastro(valor);
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -53,7 +37,6 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen>
     with SingleTickerProviderStateMixin {
   static const Color _corPrimaria = Color(0xFF1B5E20);
-  static final RegExp _regexEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
   late final TabController _tabController;
 
@@ -105,16 +88,8 @@ class _AuthScreenState extends State<AuthScreen>
     super.dispose();
   }
 
-  String? _validarEmail(String? valor) {
-    final String texto = (valor ?? '').trim();
-    if (texto.isEmpty) {
-      return 'Informe seu e-mail.';
-    }
-    if (!_regexEmail.hasMatch(texto)) {
-      return 'Informe um e-mail válido.';
-    }
-    return null;
-  }
+  String? _validarEmail(String? valor) =>
+      SegurancaValidators.validarEmail(valor);
 
   Future<void> _submeterLogin() async {
     if (_carregando) return;
@@ -128,7 +103,7 @@ class _AuthScreenState extends State<AuthScreen>
 
     try {
       await widget.authService.login(
-        email: _loginEmailController.text,
+        email: SegurancaValidators.normalizarEmail(_loginEmailController.text),
         senha: _loginSenhaController.text,
       );
       if (!mounted) return;
@@ -160,8 +135,12 @@ class _AuthScreenState extends State<AuthScreen>
 
     try {
       await widget.authService.cadastrar(
-        nome: _cadastroNomeController.text,
-        email: _cadastroEmailController.text,
+        nome: SegurancaValidators.sanitizarLinhaUnica(
+          _cadastroNomeController.text,
+        ),
+        email: SegurancaValidators.normalizarEmail(
+          _cadastroEmailController.text,
+        ),
         senha: _cadastroSenhaController.text,
       );
       if (!mounted) return;
@@ -335,10 +314,14 @@ class _AuthScreenState extends State<AuthScreen>
             controller: _loginEmailController,
             enabled: !_carregando,
             keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            enableSuggestions: false,
+            maxLength: SegurancaValidators.limiteMaximoEmail,
             textInputAction: TextInputAction.next,
             validator: _validarEmail,
             decoration: InputDecoration(
               labelText: 'E-mail',
+              counterText: '',
               prefixIcon: const Icon(Icons.email_outlined),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -350,16 +333,15 @@ class _AuthScreenState extends State<AuthScreen>
             controller: _loginSenhaController,
             enabled: !_carregando,
             obscureText: _ocultarLoginSenha,
+            enableSuggestions: false,
+            autocorrect: false,
+            maxLength: SegurancaValidators.limiteMaximoSenha,
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (_) => _submeterLogin(),
-            validator: (String? valor) {
-              if (valor == null || valor.isEmpty) {
-                return 'Informe sua senha.';
-              }
-              return null;
-            },
+            validator: SegurancaValidators.validarSenhaLogin,
             decoration: InputDecoration(
               labelText: 'Senha',
+              counterText: '',
               prefixIcon: const Icon(Icons.lock_outline),
               suffixIcon: IconButton(
                 tooltip: _ocultarLoginSenha
@@ -409,7 +391,7 @@ class _AuthScreenState extends State<AuthScreen>
           ),
           const SizedBox(height: 4),
           const Text(
-            'Cadastro rápido e protegido para participação cidadã em Feira de Santana.',
+            'Cadastro rápido e protegido para participação cidadã em ambientes urbanos.',
             style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
           ),
           const SizedBox(height: 20),
@@ -417,16 +399,12 @@ class _AuthScreenState extends State<AuthScreen>
             controller: _cadastroNomeController,
             enabled: !_carregando,
             textCapitalization: TextCapitalization.words,
+            maxLength: SegurancaValidators.limiteMaximoNome,
             textInputAction: TextInputAction.next,
-            validator: (String? valor) {
-              final String texto = (valor ?? '').trim();
-              if (texto.length < 3) {
-                return 'Informe seu nome completo (mínimo 3 caracteres).';
-              }
-              return null;
-            },
+            validator: SegurancaValidators.validarNome,
             decoration: InputDecoration(
               labelText: 'Nome completo',
+              counterText: '',
               prefixIcon: const Icon(Icons.person_outline),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -438,10 +416,14 @@ class _AuthScreenState extends State<AuthScreen>
             controller: _cadastroEmailController,
             enabled: !_carregando,
             keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            enableSuggestions: false,
+            maxLength: SegurancaValidators.limiteMaximoEmail,
             textInputAction: TextInputAction.next,
             validator: _validarEmail,
             decoration: InputDecoration(
               labelText: 'E-mail',
+              counterText: '',
               prefixIcon: const Icon(Icons.email_outlined),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -453,10 +435,14 @@ class _AuthScreenState extends State<AuthScreen>
             controller: _cadastroSenhaController,
             enabled: !_carregando,
             obscureText: _ocultarCadastroSenha,
+            enableSuggestions: false,
+            autocorrect: false,
+            maxLength: SegurancaValidators.limiteMaximoSenha,
             textInputAction: TextInputAction.next,
             validator: AuthScreen.validarSenhaCadastro,
             decoration: InputDecoration(
               labelText: 'Senha',
+              counterText: '',
               errorMaxLines: 2,
               prefixIcon: const Icon(Icons.lock_outline),
               suffixIcon: IconButton(
@@ -492,6 +478,9 @@ class _AuthScreenState extends State<AuthScreen>
             controller: _cadastroConfirmarSenhaController,
             enabled: !_carregando,
             obscureText: _ocultarConfirmarSenha,
+            enableSuggestions: false,
+            autocorrect: false,
+            maxLength: SegurancaValidators.limiteMaximoSenha,
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (_) => _submeterCadastro(),
             validator: (String? valor) {
@@ -505,6 +494,7 @@ class _AuthScreenState extends State<AuthScreen>
             },
             decoration: InputDecoration(
               labelText: 'Confirmar senha',
+              counterText: '',
               prefixIcon: const Icon(Icons.verified_user_outlined),
               suffixIcon: IconButton(
                 tooltip: _ocultarConfirmarSenha

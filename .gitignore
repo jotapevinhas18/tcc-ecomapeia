@@ -1,0 +1,34 @@
+# Credenciais, chaves privadas e variáveis sensíveis
+*.pem
+*.key
+*.p12
+*.PFX
+*.jks
+*.keystore
+key.properties
+.env
+.env.*
+
+# Artefatos binários locais de release
+releases/*.apk
+releases/*.aab
+*.apk
+*.aab
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.iml
+
+# Cache volátil do Obsidian
+**/.obsidian/workspace.json
+**/.obsidian/workspace-mobile.json
+**/.obsidian/cache
+
+# Diretórios de build do Flutter
+**/build/
+**/.dart_tool/
+**/.flutter-plugins-dependencies

@@ -5,7 +5,7 @@ tags:
   - flutter
   - lib
 setor: arquitetura-flutter
-atualizado_em: 2026-12-04
+atualizado_em: 2026-12-05
 ---
 
 # Arquitetura Modular (`lib/`)
@@ -29,8 +29,10 @@ app_zeladoria_feira/
 │   │   ├── usuario_model.dart                 # UsuarioModel (idUsuario, nome, email, iniciais)
 │   │   └── ocorrencia_model.dart              # OcorrenciaModel (meuVoto, copyWith) + respostas
 │   ├── services/
-│   │   ├── auth_service.dart                  # ChangeNotifier + SharedPreferences + JWT
+│   │   ├── auth_service.dart                  # ChangeNotifier + FlutterSecureStorage + JWT
 │   │   └── ocorrencia_service.dart            # GET/POST autenticados + validacao + 401/409
+│   ├── utils/
+│   │   └── seguranca_validators.dart          # Validadores AppSec, anti-Fake GPS, upload <= 5 MB e sanitização
 │   ├── screens/
 │   │   ├── mapa_principal_screen.dart         # Mapa OSM + Drawer + barreira inteligente
 │   │   ├── auth_screen.dart                   # Entrar / Criar Conta (LGPD enxuto)
@@ -43,7 +45,8 @@ app_zeladoria_feira/
 │       └── nova_denuncia_sheet.dart           # Confirmação de denúncia com token JWT
 └── test/
     ├── ocorrencia_service_test.dart           # Testes unitários de modelos e serviços
-    └── widget_test.dart                       # Testes de interface, Drawer, Auth e Validação
+    ├── widget_test.dart                       # Testes de interface, Drawer, Auth e Validação
+    └── security_test.dart                     # Suíte dedicada AppSec / OWASP MASVS
 ```
 
 ---

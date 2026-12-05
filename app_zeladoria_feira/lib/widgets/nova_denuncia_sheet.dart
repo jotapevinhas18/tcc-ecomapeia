@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../constants/categorias_residuos.dart';
 import '../services/ocorrencia_service.dart';
+import '../utils/seguranca_validators.dart';
 
 enum ResultadoNovaDenuncia { enviada, sessaoExpirada }
 
@@ -80,10 +81,57 @@ class _NovaDenunciaSheetState extends State<NovaDenunciaSheet> {
   Future<void> _enviarDenuncia() async {
     if (_enviando) return;
 
+    if (SegurancaValidators.sanitizarLinhaUnica(widget.token).isEmpty) {
+      Navigator.of(context).pop(ResultadoNovaDenuncia.sessaoExpirada);
+      return;
+    }
+
+    final String? erroCoordenadas = SegurancaValidators.validarCoordenadas(
+      latitude: widget.latitude,
+      longitude: widget.longitude,
+    );
+    if (erroCoordenadas != null) {
+      setState(() {
+        _mensagemErro = erroCoordenadas;
+      });
+      return;
+    }
+
     if (_categoriaSelecionada == null) {
       setState(() {
         _mensagemErro =
             'Selecione manualmente a categoria do resíduo antes de enviar.';
+      });
+      return;
+    }
+
+    final String? erroCategoria = SegurancaValidators.validarCategoriaResiduo(
+      _categoriaSelecionada,
+    );
+    if (erroCategoria != null) {
+      setState(() {
+        _mensagemErro = erroCategoria;
+      });
+      return;
+    }
+
+    final String? erroDescricao =
+        SegurancaValidators.validarDescricaoOcorrencia(
+          _observacaoController.text,
+        );
+    if (erroDescricao != null) {
+      setState(() {
+        _mensagemErro = erroDescricao;
+      });
+      return;
+    }
+
+    final String? erroExtensao = SegurancaValidators.validarExtensaoImagem(
+      _fotoAtual.path,
+    );
+    if (erroExtensao != null) {
+      setState(() {
+        _mensagemErro = erroExtensao;
       });
       return;
     }
@@ -98,7 +146,9 @@ class _NovaDenunciaSheetState extends State<NovaDenunciaSheet> {
         latitude: widget.latitude,
         longitude: widget.longitude,
         categoriaResiduo: _categoriaSelecionada!,
-        descricao: _observacaoController.text,
+        descricao: SegurancaValidators.sanitizarDescricaoOcorrencia(
+          _observacaoController.text,
+        ),
         fotoPath: _fotoAtual.path,
         token: widget.token,
       );
@@ -241,6 +291,7 @@ class _NovaDenunciaSheetState extends State<NovaDenunciaSheet> {
                   controller: _observacaoController,
                   enabled: !_enviando,
                   maxLines: 2,
+                  maxLength: SegurancaValidators.limiteMaximoDescricao,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(
                     labelText: 'Observação (opcional)',

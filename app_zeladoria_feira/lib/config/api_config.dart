@@ -1,7 +1,7 @@
 class ApiConfig {
   ApiConfig._();
 
-  static const String baseUrl = 'http://18.191.141.97:8000';
+  static const String baseUrl = 'http://18.217.178.170:8000';
   static const Duration timeout = Duration(seconds: 20);
 
   static Uri get authCadastroUri => Uri.parse('$baseUrl/auth/cadastro');

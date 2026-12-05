@@ -6,13 +6,13 @@ tags:
   - indice
 setor: visao-geral
 status: ativo
-atualizado_em: 2026-12-04
+atualizado_em: 2026-12-05
 ---
 
 # EcoMapeia — Segundo Cérebro do Projeto (MOC)
 
 > [!info] Resumo Executivo
-> **EcoMapeia • Feira de Santana** é um aplicativo móvel de Cidadania Digital (VGI) em **Flutter (Dart)** para mapeamento colaborativo, educação ambiental e validação comunitária sem viés de focos de descarte irregular de resíduos sólidos em Feira de Santana (BA), integrado à API REST na **AWS EC2** e imagens no **Amazon S3**.
+> **EcoMapeia 1.0** é um aplicativo móvel de Cidadania Digital (VGI) em **Flutter (Dart)** para mapeamento colaborativo, educação ambiental e validação comunitária sem viés de focos de descarte irregular de resíduos sólidos em **ambientes urbanos**, integrado à API REST na **AWS EC2** e imagens no **Amazon S3**.
 
 ---
 
@@ -25,7 +25,7 @@ atualizado_em: 2026-12-04
 ### 2. Arquitetura e Código Flutter
 - [[Arquitetura Modular (lib)]] — Estrutura completa dos módulos, telas, widgets e serviços em `lib/`.
 - [[Modelos e Configuracao]] — `ApiConfig`, `UsuarioModel`, `OcorrenciaModel` (`meuVoto` + `copyWith`) e DTOs.
-- [[Camada de Servico HTTP]] — `AuthService` (`SharedPreferences`) e `OcorrenciaService` (JWT, `401`, `409`).
+- [[Camada de Servico HTTP]] — `AuthService` (`FlutterSecureStorage`) e `OcorrenciaService` (JWT, `401`, `409`, validações AppSec).
 
 ### 3. Backend e Contrato de API
 - [[Contrato da API REST (EC2)]] — Todos os 7 endpoints REST (`/auth/*`, `/ocorrencias/*` e `/validacao`).
@@ -37,11 +37,12 @@ atualizado_em: 2026-12-04
 - [[Autenticacao, Drawer e Telas Complementares]] — `AppDrawer`, `AuthScreen`, `ContaScreen`, `AjudaScreen` e `ContatosScreen`.
 
 ### 5. Ambiente Android e Dependências
-- [[Configuracao Android e Permissoes]] — Permissões, `usesCleartextTraffic` e `<queries>` (`tel`/`mailto`).
-- [[SDK e Pacotes (pubspec)]] — Flutter `3.50.1`, `shared_preferences`, `url_launcher`, `flutter_map` e demais pacotes.
+- [[Configuracao Android e Permissoes]] — Permissões mínimas, `allowBackup="false"`, `usesCleartextTraffic` e `<queries>` (`tel`/`mailto`).
+- [[SDK e Pacotes (pubspec)]] — Flutter `3.50.1`, `flutter_secure_storage`, `shared_preferences`, `url_launcher`, `flutter_map` e demais pacotes.
 
 ### 6. Qualidade, Testes e Operação
-- [[Testes Automatizados e Analise Estatica]] — Cobertura unitária e de widgets, zero comentários inline e `flutter analyze`.
+- [[Auditoria de Seguranca (OWASP MASVS)]] — Blindagem de sessão JWT, anti-Fake GPS, validação de upload `<= 5 MB` e pendências AWS.
+- [[Testes Automatizados e Analise Estatica]] — Cobertura unitária, de widgets e AppSec (`security_test.dart`), zero comentários inline e `flutter analyze`.
 - [[Runbook - Executar, Depurar e Validar no Celular]] — Execução via USB, geração de novo APK e troubleshooting.
 
 ### 7. Diário Técnico e TCC
@@ -57,7 +58,7 @@ flowchart LR
     MAP --> AUTH_UI["AuthScreen / ContaScreen"]
     MAP --> EDU_UI["AjudaScreen / ContatosScreen"]
     MAP --> SHEETS["NovaDenunciaSheet\nDetalhesOcorrenciaSheet"]
-    AUTH_UI --> AUTH_SVC["AuthService\n(ChangeNotifier + SharedPreferences)"]
+    AUTH_UI --> AUTH_SVC["AuthService\n(ChangeNotifier + FlutterSecureStorage)"]
     MAP --> AUTH_SVC
     SHEETS --> OCOR_SVC["OcorrenciaService\n(JWT Bearer + UTF-8)"]
     MAP --> OCOR_SVC
@@ -68,16 +69,17 @@ flowchart LR
 
 ---
 
-## Status Atual do Projeto (`04/12/2026`)
+## Status Atual do Projeto (`05/12/2026`)
 
 | Item | Estado | Observação |
 | :--- | :--- | :--- |
-| Autenticação Sob Demanda & LGPD | Concluído | `AuthService` (`SharedPreferences`) + `AuthScreen` enxuta |
+| Autenticação Sob Demanda & LGPD | Concluído | `AuthService` (`FlutterSecureStorage`) + `AuthScreen` enxuta |
+| Auditoria AppSec (OWASP MASVS) | Concluído | `SegurancaValidators` + anti-Fake GPS + `allowBackup="false"` + `security_test.dart` |
 | Menu Lateral & Telas Cidadãs | Concluído | `AppDrawer`, `ContaScreen`, `AjudaScreen`, `ContatosScreen` |
 | Validação Comunitária Anti-Viés | Concluído | Confirmação individual (`meuVoto`), sem contadores públicos |
 | Identidade Visual / Logo Temática | Concluído | Ícones `mipmap-*`, adaptativo Android 8+ e `assets/icon/ecomapeia_logo.png` |
 | Análise Estática (`flutter analyze`) | Aprovado | `No issues found!` (zero comentários inline em todos os `.dart`) |
-| Build APK Android Release | Concluído | `build/app/outputs/flutter-apk/app-release.apk` (`51,78 MB`) |
+| Build APK Android Release | Concluído | `build/app/outputs/flutter-apk/app-release.apk` (`51,90 MB`, IPv4 `18.217.178.170`) |
 
 > [!warning] Lembrete antes de demonstrar ou testar em campo
-> Confirme que a API na AWS EC2 (`http://18.191.141.97:8000/ocorrencias`) está ativa antes de abrir o app no celular. Veja [[Runbook - Executar, Depurar e Validar no Celular]].
+> Confirme que a API na AWS EC2 (`http://18.217.178.170:8000/ocorrencias`) está ativa antes de abrir o app no celular. Veja [[Runbook - Executar, Depurar e Validar no Celular]].

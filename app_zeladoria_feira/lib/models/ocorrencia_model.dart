@@ -1,3 +1,5 @@
+import '../utils/seguranca_validators.dart';
+
 class OcorrenciaModel {
   const OcorrenciaModel({
     required this.idOcorrencia,
@@ -23,7 +25,9 @@ class OcorrenciaModel {
 
   factory OcorrenciaModel.fromJson(Map<String, dynamic> json) {
     final String statusBruto = _parseString(json['status_coleta']);
-    final String descricaoBruta = _parseString(json['descricao']);
+    final String descricaoBruta = SegurancaValidators.sanitizarDescricaoOcorrencia(
+      json['descricao']?.toString() ?? '',
+    );
 
     return OcorrenciaModel(
       idOcorrencia: _parseInt(json['id_ocorrencia']),
@@ -81,23 +85,26 @@ class OcorrenciaModel {
 
   static int _parseInt(dynamic value) {
     if (value is int) return value;
-    if (value is num) return value.toInt();
+    if (value is num && value.isFinite) return value.toInt();
     if (value is String) return int.tryParse(value.trim()) ?? 0;
     return 0;
   }
 
   static double _parseDouble(dynamic value) {
-    if (value is double) return value;
-    if (value is num) return value.toDouble();
+    if (value is double) return value.isFinite ? value : 0.0;
+    if (value is num) return value.isFinite ? value.toDouble() : 0.0;
     if (value is String) {
-      return double.tryParse(value.trim().replaceAll(',', '.')) ?? 0.0;
+      final double? parsed = double.tryParse(
+        value.trim().replaceAll(',', '.'),
+      );
+      if (parsed != null && parsed.isFinite) return parsed;
     }
     return 0.0;
   }
 
   static String _parseString(dynamic value) {
     if (value == null) return '';
-    return value.toString().trim();
+    return SegurancaValidators.sanitizarLinhaUnica(value.toString());
   }
 
   static String? _parseMeuVoto(dynamic value) {
@@ -115,7 +122,7 @@ class OcorrenciaModel {
       value
           .where((dynamic item) => item != null)
           .map((dynamic item) => item.toString().trim())
-          .where((String url) => url.isNotEmpty),
+          .where(SegurancaValidators.urlImagemRemotaSegura),
     );
   }
 }
@@ -132,11 +139,14 @@ class CriacaoOcorrenciaResponse {
   final String urlFoto;
 
   factory CriacaoOcorrenciaResponse.fromJson(Map<String, dynamic> json) {
-    final String msg = (json['mensagem']?.toString() ?? '').trim();
+    final String msg = SegurancaValidators.sanitizarLinhaUnica(
+      json['mensagem']?.toString() ?? '',
+    );
+    final String rawUrl = (json['url_foto']?.toString() ?? '').trim();
     return CriacaoOcorrenciaResponse(
       mensagem: msg.isEmpty ? 'Denúncia registrada com sucesso!' : msg,
       idOcorrencia: OcorrenciaModel._parseInt(json['id_ocorrencia']),
-      urlFoto: (json['url_foto']?.toString() ?? '').trim(),
+      urlFoto: SegurancaValidators.urlImagemRemotaSegura(rawUrl) ? rawUrl : '',
     );
   }
 }
@@ -154,7 +164,9 @@ class ValidacaoOcorrenciaResponse {
     Map<String, dynamic> json, {
     required bool lixoPresenteFallback,
   }) {
-    final String msg = (json['mensagem']?.toString() ?? '').trim();
+    final String msg = SegurancaValidators.sanitizarLinhaUnica(
+      json['mensagem']?.toString() ?? '',
+    );
     final String? votoApi = OcorrenciaModel._parseMeuVoto(json['meu_voto']);
     return ValidacaoOcorrenciaResponse(
       mensagem: msg.isEmpty ? 'Validação registrada com sucesso!' : msg,

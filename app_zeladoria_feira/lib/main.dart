@@ -20,7 +20,7 @@ class EcoMapeiaApp extends StatelessWidget {
     );
 
     return MaterialApp(
-      title: 'EcoMapeia • Feira de Santana',
+      title: 'EcoMapeia 1.0',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

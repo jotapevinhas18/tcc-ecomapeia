@@ -3,11 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../models/usuario_model.dart';
+import '../utils/seguranca_validators.dart';
 
 class AuthApiException implements Exception {
   const AuthApiException(this.mensagem, {this.statusCode});
@@ -22,9 +25,10 @@ class AuthApiException implements Exception {
 }
 
 class AuthService extends ChangeNotifier {
-  AuthService({http.Client? client})
+  AuthService({http.Client? client, FlutterSecureStorage? secureStorage})
     : _client = client ?? http.Client(),
-      _ownsClient = client == null;
+      _ownsClient = client == null,
+      _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   static const String _keyToken = 'access_token';
   static const String _keyIdUsuario = 'id_usuario';
@@ -33,6 +37,7 @@ class AuthService extends ChangeNotifier {
 
   final http.Client _client;
   final bool _ownsClient;
+  final FlutterSecureStorage _secureStorage;
 
   UsuarioModel? _usuario;
   String? _token;
@@ -45,25 +50,37 @@ class AuthService extends ChangeNotifier {
       _token != null && _token!.trim().isNotEmpty && _usuario != null;
 
   Future<void> carregarSessao({bool validarNoServidor = true}) async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final String? tokenSalvo = prefs.getString(_keyToken);
-    final int? idSalvo = prefs.getInt(_keyIdUsuario);
-    final String? nomeSalvo = prefs.getString(_keyNome);
-    final String? emailSalvo = prefs.getString(_keyEmail);
+    await _limparResiduosTextoPuroLegado();
 
-    if (tokenSalvo != null &&
-        tokenSalvo.trim().isNotEmpty &&
-        emailSalvo != null &&
-        emailSalvo.trim().isNotEmpty) {
-      _token = tokenSalvo.trim();
-      _usuario = UsuarioModel(
-        idUsuario: idSalvo ?? 0,
-        nome: (nomeSalvo ?? '').trim(),
-        email: emailSalvo.trim(),
+    try {
+      final String? tokenSalvo = await _secureStorage.read(key: _keyToken);
+      final String? idSalvoStr = await _secureStorage.read(key: _keyIdUsuario);
+      final String? nomeSalvo = await _secureStorage.read(key: _keyNome);
+      final String? emailSalvo = await _secureStorage.read(key: _keyEmail);
+
+      final String emailNormalizado = SegurancaValidators.normalizarEmail(
+        emailSalvo ?? '',
       );
-    } else {
+
+      if (tokenSalvo != null &&
+          tokenSalvo.trim().isNotEmpty &&
+          SegurancaValidators.validarEmail(emailNormalizado) == null) {
+        _token = tokenSalvo.trim();
+        _usuario = UsuarioModel(
+          idUsuario: int.tryParse((idSalvoStr ?? '').trim()) ?? 0,
+          nome: SegurancaValidators.sanitizarLinhaUnica(nomeSalvo ?? ''),
+          email: emailNormalizado,
+        );
+      } else {
+        _token = null;
+        _usuario = null;
+      }
+    } on PlatformException {
       _token = null;
       _usuario = null;
+      try {
+        await _secureStorage.deleteAll();
+      } catch (_) {}
     }
 
     _sessaoCarregada = true;
@@ -75,10 +92,23 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void> login({required String email, required String senha}) async {
+    final String emailNormalizado = SegurancaValidators.normalizarEmail(email);
+    final String? erroEmail = SegurancaValidators.validarEmail(
+      emailNormalizado,
+    );
+    if (erroEmail != null) {
+      throw AuthApiException(erroEmail, statusCode: 400);
+    }
+
+    final String? erroSenha = SegurancaValidators.validarSenhaLogin(senha);
+    if (erroSenha != null) {
+      throw AuthApiException(erroSenha, statusCode: 400);
+    }
+
     await _autenticar(
       uri: ApiConfig.authLoginUri,
       payload: <String, dynamic>{
-        'email': email.trim(),
+        'email': emailNormalizado,
         'senha': senha,
       },
       erroPadrao: 'E-mail ou senha inválidos.',
@@ -90,11 +120,29 @@ class AuthService extends ChangeNotifier {
     required String email,
     required String senha,
   }) async {
+    final String? erroNome = SegurancaValidators.validarNome(nome);
+    if (erroNome != null) {
+      throw AuthApiException(erroNome, statusCode: 400);
+    }
+
+    final String emailNormalizado = SegurancaValidators.normalizarEmail(email);
+    final String? erroEmail = SegurancaValidators.validarEmail(
+      emailNormalizado,
+    );
+    if (erroEmail != null) {
+      throw AuthApiException(erroEmail, statusCode: 400);
+    }
+
+    final String? erroSenha = SegurancaValidators.validarSenhaCadastro(senha);
+    if (erroSenha != null) {
+      throw AuthApiException(erroSenha, statusCode: 400);
+    }
+
     await _autenticar(
       uri: ApiConfig.authCadastroUri,
       payload: <String, dynamic>{
-        'nome': nome.trim(),
-        'email': email.trim(),
+        'nome': SegurancaValidators.sanitizarLinhaUnica(nome),
+        'email': emailNormalizado,
         'senha': senha,
       },
       erroPadrao: 'Não foi possível criar sua conta.',
@@ -122,7 +170,11 @@ class AuthService extends ChangeNotifier {
 
       if (response.statusCode != 200 && response.statusCode != 201) {
         throw AuthApiException(
-          _extrairMensagemErro(bodyUtf8, fallback: erroPadrao),
+          _extrairMensagemErro(
+            bodyUtf8,
+            fallback: erroPadrao,
+            statusCode: response.statusCode,
+          ),
           statusCode: response.statusCode,
         );
       }
@@ -134,8 +186,9 @@ class AuthService extends ChangeNotifier {
         );
       }
 
-      final String tokenRecebido =
-          (decoded['access_token']?.toString() ?? '').trim();
+      final String tokenRecebido = SegurancaValidators.sanitizarLinhaUnica(
+        decoded['access_token']?.toString() ?? '',
+      );
       final dynamic usuarioRaw = decoded['usuario'];
 
       if (tokenRecebido.isEmpty || usuarioRaw is! Map<String, dynamic>) {
@@ -145,7 +198,7 @@ class AuthService extends ChangeNotifier {
       }
 
       final UsuarioModel novoUsuario = UsuarioModel.fromJson(usuarioRaw);
-      await _salvarSessaoLocal(token: tokenRecebido, usuario: novoUsuario);
+      await _salvarSessaoSegura(token: tokenRecebido, usuario: novoUsuario);
       _token = tokenRecebido;
       _usuario = novoUsuario;
       _sessaoCarregada = true;
@@ -205,6 +258,7 @@ class AuthService extends ChangeNotifier {
           _extrairMensagemErro(
             bodyUtf8,
             fallback: 'Não foi possível atualizar os dados do perfil.',
+            statusCode: response.statusCode,
           ),
           statusCode: response.statusCode,
         );
@@ -213,7 +267,7 @@ class AuthService extends ChangeNotifier {
       final dynamic decoded = jsonDecode(bodyUtf8);
       if (decoded is Map<String, dynamic>) {
         final UsuarioModel perfilAtualizado = UsuarioModel.fromJson(decoded);
-        await _salvarSessaoLocal(
+        await _salvarSessaoSegura(
           token: tokenAtual.trim(),
           usuario: perfilAtualizado,
         );
@@ -234,23 +288,38 @@ class AuthService extends ChangeNotifier {
   Future<void> logout() async {
     _token = null;
     _usuario = null;
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_keyToken);
-    await prefs.remove(_keyIdUsuario);
-    await prefs.remove(_keyNome);
-    await prefs.remove(_keyEmail);
+    try {
+      await _secureStorage.delete(key: _keyToken);
+      await _secureStorage.delete(key: _keyIdUsuario);
+      await _secureStorage.delete(key: _keyNome);
+      await _secureStorage.delete(key: _keyEmail);
+    } catch (_) {}
+    await _limparResiduosTextoPuroLegado();
     notifyListeners();
   }
 
-  Future<void> _salvarSessaoLocal({
+  Future<void> _salvarSessaoSegura({
     required String token,
     required UsuarioModel usuario,
   }) async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyToken, token);
-    await prefs.setInt(_keyIdUsuario, usuario.idUsuario);
-    await prefs.setString(_keyNome, usuario.nome);
-    await prefs.setString(_keyEmail, usuario.email);
+    await _secureStorage.write(key: _keyToken, value: token);
+    await _secureStorage.write(
+      key: _keyIdUsuario,
+      value: usuario.idUsuario.toString(),
+    );
+    await _secureStorage.write(key: _keyNome, value: usuario.nome);
+    await _secureStorage.write(key: _keyEmail, value: usuario.email);
+    await _limparResiduosTextoPuroLegado();
+  }
+
+  Future<void> _limparResiduosTextoPuroLegado() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_keyToken);
+      await prefs.remove(_keyIdUsuario);
+      await prefs.remove(_keyNome);
+      await prefs.remove(_keyEmail);
+    } catch (_) {}
   }
 
   @override
@@ -264,7 +333,15 @@ class AuthService extends ChangeNotifier {
   static String _extrairMensagemErro(
     String bodyUtf8, {
     required String fallback,
+    int? statusCode,
   }) {
+    if (statusCode != null && statusCode >= 500) {
+      return SegurancaValidators.sanitizarMensagemServidor(
+        null,
+        fallback: fallback,
+        statusCode: statusCode,
+      );
+    }
     if (bodyUtf8.trim().isEmpty) return fallback;
     try {
       final dynamic decoded = jsonDecode(bodyUtf8);
@@ -272,12 +349,20 @@ class AuthService extends ChangeNotifier {
         final dynamic raw =
             decoded['mensagem'] ?? decoded['detail'] ?? decoded['erro'];
         if (raw is String && raw.trim().isNotEmpty) {
-          return raw.trim();
+          return SegurancaValidators.sanitizarMensagemServidor(
+            raw,
+            fallback: fallback,
+            statusCode: statusCode,
+          );
         }
         if (raw is List && raw.isNotEmpty) {
           final dynamic primeiro = raw.first;
           if (primeiro is Map<String, dynamic> && primeiro['msg'] is String) {
-            return (primeiro['msg'] as String).trim();
+            return SegurancaValidators.sanitizarMensagemServidor(
+              primeiro['msg'] as String,
+              fallback: fallback,
+              statusCode: statusCode,
+            );
           }
         }
       }

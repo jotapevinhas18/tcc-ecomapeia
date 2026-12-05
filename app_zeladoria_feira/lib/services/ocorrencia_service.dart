@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../models/ocorrencia_model.dart';
+import '../utils/seguranca_validators.dart';
 
 class OcorrenciaApiException implements Exception {
   const OcorrenciaApiException(this.mensagem, {this.statusCode});
@@ -35,15 +36,22 @@ class OcorrenciaService {
     return _buscarListaOcorrencias(
       uri: ApiConfig.ocorrenciasUri,
       token: token,
-      erroPadrao: 'Não foi possível carregar as ocorrências',
+      erroPadrao: 'Não foi possível carregar as ocorrências.',
     );
   }
 
   Future<List<OcorrenciaModel>> listarMinhasOcorrencias(String token) async {
+    final String tokenLimpo = SegurancaValidators.sanitizarLinhaUnica(token);
+    if (tokenLimpo.isEmpty) {
+      throw const OcorrenciaApiException(
+        'Autenticação necessária para consultar suas denúncias.',
+        statusCode: 401,
+      );
+    }
     return _buscarListaOcorrencias(
       uri: ApiConfig.minhasOcorrenciasUri,
-      token: token,
-      erroPadrao: 'Não foi possível carregar suas denúncias',
+      token: tokenLimpo,
+      erroPadrao: 'Não foi possível carregar suas denúncias.',
     );
   }
 
@@ -56,8 +64,11 @@ class OcorrenciaService {
       final Map<String, String> headers = <String, String>{
         'Accept': 'application/json',
       };
-      if (token != null && token.trim().isNotEmpty) {
-        headers['Authorization'] = 'Bearer ${token.trim()}';
+      final String tokenLimpo = SegurancaValidators.sanitizarLinhaUnica(
+        token ?? '',
+      );
+      if (tokenLimpo.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $tokenLimpo';
       }
 
       final http.Response response = await _client
@@ -77,7 +88,8 @@ class OcorrenciaService {
         throw OcorrenciaApiException(
           _extrairMensagemErro(
             bodyUtf8,
-            fallback: '$erroPadrao (HTTP ${response.statusCode}).',
+            fallback: erroPadrao,
+            statusCode: response.statusCode,
           ),
           statusCode: response.statusCode,
         );
@@ -123,9 +135,48 @@ class OcorrenciaService {
     required String fotoPath,
     required String token,
   }) async {
-    final String descricaoTratada = descricao.trim().isEmpty
+    final String tokenLimpo = SegurancaValidators.sanitizarLinhaUnica(token);
+    if (tokenLimpo.isEmpty) {
+      throw const OcorrenciaApiException(
+        'Autenticação necessária para registrar uma denúncia.',
+        statusCode: 401,
+      );
+    }
+
+    final String? erroCoordenadas = SegurancaValidators.validarCoordenadas(
+      latitude: latitude,
+      longitude: longitude,
+    );
+    if (erroCoordenadas != null) {
+      throw OcorrenciaApiException(erroCoordenadas, statusCode: 400);
+    }
+
+    final String categoriaNormalizada = categoriaResiduo.trim().toUpperCase();
+    final String? erroCategoria = SegurancaValidators.validarCategoriaResiduo(
+      categoriaNormalizada,
+    );
+    if (erroCategoria != null) {
+      throw OcorrenciaApiException(erroCategoria, statusCode: 400);
+    }
+
+    final String? erroDescricao =
+        SegurancaValidators.validarDescricaoOcorrencia(descricao);
+    if (erroDescricao != null) {
+      throw OcorrenciaApiException(erroDescricao, statusCode: 400);
+    }
+
+    final String? erroImagem = SegurancaValidators.validarArquivoImagem(
+      fotoPath,
+    );
+    if (erroImagem != null) {
+      throw OcorrenciaApiException(erroImagem, statusCode: 400);
+    }
+
+    final String descricaoSanitizada =
+        SegurancaValidators.sanitizarDescricaoOcorrencia(descricao);
+    final String descricaoTratada = descricaoSanitizada.isEmpty
         ? descricaoPadrao
-        : descricao.trim();
+        : descricaoSanitizada;
 
     try {
       final http.MultipartRequest request = http.MultipartRequest(
@@ -134,16 +185,16 @@ class OcorrenciaService {
       );
 
       request.headers['Accept'] = 'application/json';
-      request.headers['Authorization'] = 'Bearer ${token.trim()}';
+      request.headers['Authorization'] = 'Bearer $tokenLimpo';
       request.fields['latitude'] = latitude.toString();
       request.fields['longitude'] = longitude.toString();
-      request.fields['categoria_residuo'] = categoriaResiduo;
+      request.fields['categoria_residuo'] = categoriaNormalizada;
       request.fields['descricao'] = descricaoTratada;
 
       request.files.add(
         await http.MultipartFile.fromPath(
           'foto',
-          fotoPath,
+          fotoPath.trim(),
           contentType: _inferirMediaType(fotoPath),
         ),
       );
@@ -169,8 +220,8 @@ class OcorrenciaService {
         throw OcorrenciaApiException(
           _extrairMensagemErro(
             bodyUtf8,
-            fallback:
-                'Não foi possível registrar a denúncia (HTTP ${response.statusCode}).',
+            fallback: 'Não foi possível registrar a denúncia.',
+            statusCode: response.statusCode,
           ),
           statusCode: response.statusCode,
         );
@@ -224,6 +275,20 @@ class OcorrenciaService {
     required bool lixoPresente,
     required String token,
   }) async {
+    final String tokenLimpo = SegurancaValidators.sanitizarLinhaUnica(token);
+    if (tokenLimpo.isEmpty) {
+      throw const OcorrenciaApiException(
+        'Autenticação necessária para validar ocorrências.',
+        statusCode: 401,
+      );
+    }
+    if (idOcorrencia <= 0) {
+      throw const OcorrenciaApiException(
+        'Identificador de ocorrência inválido.',
+        statusCode: 400,
+      );
+    }
+
     try {
       final http.Response response = await _client
           .post(
@@ -231,7 +296,7 @@ class OcorrenciaService {
             headers: <String, String>{
               'Accept': 'application/json',
               'Content-Type': 'application/json; charset=utf-8',
-              'Authorization': 'Bearer ${token.trim()}',
+              'Authorization': 'Bearer $tokenLimpo',
             },
             body: jsonEncode(<String, dynamic>{
               'lixo_presente': lixoPresente,
@@ -253,6 +318,7 @@ class OcorrenciaService {
           _extrairMensagemErro(
             bodyUtf8,
             fallback: 'Você já registrou sua validação para esta ocorrência.',
+            statusCode: 409,
           ),
           statusCode: 409,
         );
@@ -262,8 +328,8 @@ class OcorrenciaService {
         throw OcorrenciaApiException(
           _extrairMensagemErro(
             bodyUtf8,
-            fallback:
-                'Não foi possível registrar a validação (HTTP ${response.statusCode}).',
+            fallback: 'Não foi possível registrar a validação.',
+            statusCode: response.statusCode,
           ),
           statusCode: response.statusCode,
         );
@@ -316,15 +382,12 @@ class OcorrenciaService {
   }
 
   static http.MediaType _inferirMediaType(String path) {
-    final String lower = path.toLowerCase();
+    final String lower = path.trim().toLowerCase();
     if (lower.endsWith('.png')) {
       return http.MediaType('image', 'png');
     }
     if (lower.endsWith('.webp')) {
       return http.MediaType('image', 'webp');
-    }
-    if (lower.endsWith('.heic') || lower.endsWith('.heif')) {
-      return http.MediaType('image', 'heic');
     }
     return http.MediaType('image', 'jpeg');
   }
@@ -332,15 +395,37 @@ class OcorrenciaService {
   static String _extrairMensagemErro(
     String bodyUtf8, {
     required String fallback,
+    int? statusCode,
   }) {
+    if (statusCode != null && statusCode >= 500) {
+      return SegurancaValidators.sanitizarMensagemServidor(
+        null,
+        fallback: fallback,
+        statusCode: statusCode,
+      );
+    }
     if (bodyUtf8.trim().isEmpty) return fallback;
     try {
       final dynamic decoded = jsonDecode(bodyUtf8);
       if (decoded is Map<String, dynamic>) {
-        final dynamic mensagem =
+        final dynamic raw =
             decoded['mensagem'] ?? decoded['detail'] ?? decoded['erro'];
-        if (mensagem is String && mensagem.trim().isNotEmpty) {
-          return mensagem.trim();
+        if (raw is String && raw.trim().isNotEmpty) {
+          return SegurancaValidators.sanitizarMensagemServidor(
+            raw,
+            fallback: fallback,
+            statusCode: statusCode,
+          );
+        }
+        if (raw is List && raw.isNotEmpty) {
+          final dynamic primeiro = raw.first;
+          if (primeiro is Map<String, dynamic> && primeiro['msg'] is String) {
+            return SegurancaValidators.sanitizarMensagemServidor(
+              primeiro['msg'] as String,
+              fallback: fallback,
+              statusCode: statusCode,
+            );
+          }
         }
       }
     } on FormatException {

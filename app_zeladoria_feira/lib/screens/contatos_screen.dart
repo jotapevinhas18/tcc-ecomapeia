@@ -2,11 +2,25 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../utils/seguranca_validators.dart';
+
 class ContatosScreen extends StatelessWidget {
-  const ContatosScreen({super.key});
+  const ContatosScreen({super.key, this.launchUrlOverride});
+
+  final Future<bool> Function(Uri uri)? launchUrlOverride;
 
   static const Color _corPrimaria = Color(0xFF1B5E20);
-  static const String _emailSuporte = 'contato@ecomapeia.feira.br';
+  static const String _emailSuporte = 'contato@ecomapeia.com.br';
+
+  Future<bool> _abrirUriPermitida(Uri uri) async {
+    if (!SegurancaValidators.uriContatoPermitida(uri)) {
+      return false;
+    }
+    if (launchUrlOverride != null) {
+      return launchUrlOverride!(uri);
+    }
+    return launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
 
   Future<void> _copiarTexto(
     BuildContext context, {
@@ -29,10 +43,7 @@ class ContatosScreen extends StatelessWidget {
   Future<void> _discarTelefone(BuildContext context, String numero) async {
     final Uri uri = Uri(scheme: 'tel', path: numero);
     try {
-      final bool abriu = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
+      final bool abriu = await _abrirUriPermitida(uri);
       if (!abriu && context.mounted) {
         await _copiarTexto(context, valor: numero, rotulo: 'Telefone $numero');
       }
@@ -48,14 +59,11 @@ class ContatosScreen extends StatelessWidget {
       scheme: 'mailto',
       path: _emailSuporte,
       queryParameters: const <String, String>{
-        'subject': 'Suporte EcoMapeia - Feira de Santana',
+        'subject': 'Suporte EcoMapeia 1.0 - Ambientes Urbanos',
       },
     );
     try {
-      final bool abriu = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
+      final bool abriu = await _abrirUriPermitida(uri);
       if (!abriu && context.mounted) {
         await _copiarTexto(
           context,
@@ -92,7 +100,7 @@ class ContatosScreen extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 4),
             child: Text(
-              'Canais Públicos — Feira de Santana (BA)',
+              'Canais Públicos de Zeladoria Urbana',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -104,10 +112,10 @@ class ContatosScreen extends StatelessWidget {
           _CardCanalPublico(
             icone: Icons.support_agent_outlined,
             corIcone: const Color(0xFF1B5E20),
-            titulo: 'Fala Feira 156',
-            subtitulo: 'Central de Atendimento Municipal — Telefone 156',
+            titulo: 'Central de Atendimento 156',
+            subtitulo: 'Atendimento Municipal ao Cidadão — Telefone 156',
             descricao:
-                'Canal oficial da Prefeitura de Feira de Santana para abertura de protocolos de limpeza urbana, remoção de entulho, iluminação pública e serviços de zeladoria.',
+                'Canal oficial municipal para abertura de protocolos de limpeza urbana, remoção de entulho, manutenção de espaços públicos e serviços de zeladoria em ambientes urbanos.',
             acoes: <Widget>[
               FilledButton.icon(
                 style: FilledButton.styleFrom(
@@ -186,10 +194,10 @@ class ContatosScreen extends StatelessWidget {
           _CardCanalPublico(
             icone: Icons.eco_outlined,
             corIcone: _corPrimaria,
-            titulo: 'EcoMapeia • Feira de Santana',
+            titulo: 'EcoMapeia 1.0',
             subtitulo: _emailSuporte,
             descricao:
-                'Projeto acadêmico voltado à Cidadania Digital, participação comunitária e conscientização ambiental para apoio à zeladoria urbana no município.',
+                'Iniciativa voltada à Cidadania Digital, participação comunitária e conscientização ambiental para apoio à zeladoria e sustentabilidade em ambientes urbanos.',
             acoes: <Widget>[
               FilledButton.icon(
                 style: FilledButton.styleFrom(

@@ -1,0 +1,194 @@
+================================================================================
+ECOMAPEIA 1.0 - MONITORAMENTO E ZELADORIA EM AMBIENTES URBANOS
+INVENTARIO COMPLETO DE RECURSOS E HISTORICO DE ATUALIZACOES DO APLICATIVO
+================================================================================
+
+Data de geracao: 05/12/2026
+Aplicativo: EcoMapeia 1.0 (Versao 1.0)
+Escopo de atuacao: Monitoramento colaborativo e zeladoria em ambientes urbanos
+Application ID: br.edu.unifan.tcc.app_zeladoria_feira
+SDK utilizado: Flutter 3.50.1 (Dart 3.14.0) - Material 3
+API REST atual (AWS EC2): http://18.217.178.170:8000 (timeout: 20 segundos)
+Pacote APK: releases/EcoMapeia-1.0.apk
+Tamanho do APK: 51,90 MB (54.423.227 bytes)
+SHA-256 do APK: B6E8B53845A113B563D37B6C5BBE3D806A2565D4B03514BCDDD1A31CFCB3BCAE
+
+--------------------------------------------------------------------------------
+PARTE 1 - TODOS OS RECURSOS PRESENTES NO APLICATIVO
+--------------------------------------------------------------------------------
+
+1. MAPA INTERATIVO E EXPLORACAO LIVRE (MapaPrincipalScreen)
+   - Abertura imediata no mapa interativo urbano (OpenStreetMap via flutter_map),
+     sem exigir login na entrada (Modo Visitante).
+   - Marcadores georreferenciados com codificacao semiotica por cor e icone
+     conforme a ABNT NBR 10.004 e a Lei 12.305/2010 (PNRS):
+       * BIOLOGICO  -> Risco Biologico / Perigoso (Alto Risco)
+       * ENTULHO    -> Entulho / Volumosos
+       * SUCATA     -> Sucata / Metais
+       * ELETRONICO -> Residuo Eletronico (Alto Risco)
+       * ORGANICO   -> Residuo Organico / Domiciliar
+   - Filtragem defensiva de coordenadas invalidas antes da renderizacao dos pinos.
+   - Botao flutuante "Minha localizacao" (centralizacao por GPS de alta precisao
+     com marcador azul da posicao atual do cidadao).
+   - Botao "Legenda das categorias" na barra superior com explicacao visual das
+     5 categorias oficiais.
+   - Botao "Atualizar ocorrencias" na barra superior com indicador de carregamento.
+   - Botao flutuante principal "Denunciar Foco" para iniciar o fluxo de denuncia.
+
+2. REGISTRO DE NOVA DENUNCIA - REGRA DOS 3 CLIQUES (NovaDenunciaSheet)
+   - Barreira inteligente sob demanda: se visitante, redireciona para login/cadastro
+     com mensagem contextual e retorna automaticamente ao fluxo apos autenticar.
+   - Captura automatica de GPS de alta precisao com coordenadas bloqueadas contra
+     edicao manual (somente leitura na interface).
+   - Captura fotografica obrigatoria pela camera nativa do aparelho (image_picker),
+     com opcao "Tirar outra foto" antes do envio.
+   - Selecao manual obrigatoria entre as 5 categorias oficiais de residuo (sem IA
+     ou classificacao automatica).
+   - Campo opcional de observacao limitado a 255 caracteres (com fallback automatico
+     para "Foco de descarte irregular reportado via aplicativo" quando vazio).
+   - Envio autenticado via multipart/form-data (POST /ocorrencias) com token JWT
+     Bearer, feedback visual de progresso e travamento de fechamento durante envio.
+
+3. DETALHES DA OCORRENCIA E GALERIA S3 (DetalhesOcorrenciaSheet)
+   - Exibicao da categoria (icone, titulo e subtitulo), status da coleta em badge
+     colorido (PENDENTE, EM ROTA DE COLETA, RECOLHIDO/COLETADO), data/hora de
+     registro, coordenadas geograficas, numero de registro e descricao completa.
+   - Alerta de Risco Sanitario (NBR 10.004) destacado automaticamente para focos
+     das categorias BIOLOGICO e ELETRONICO (orientacao de nao manuseio sem EPI).
+   - Galeria horizontal de evidencias fotograficas hospedadas no Amazon S3 com
+     carregamento progressivo, tratamento de falha e visualizacao em tela cheia
+     com zoom interativo (InteractiveViewer).
+
+4. VALIDACAO COMUNITARIA SEM VIES (ANTI-SPAM E ANTI-VIES)
+   - Secao "Ajude a manter o mapa atualizado" exibida exclusivamente para usuarios
+     autenticados (completamente oculta para visitantes).
+   - Dois botoes de acao:
+       * Verde: "Lixo nao esta mais presente" (lixo_presente: false)
+       * Vermelho: "Lixo ainda esta presente" (lixo_presente: true)
+   - Regra anti-vies rigorosa: NUNCA exibe contadores publicos de votos,
+     porcentagens ou dados pessoais de outros usuarios em nenhuma tela.
+   - Apos votar, substitui os botoes por um card individual de confirmacao do
+     proprio usuario ("Voce informou: ... Sua contribuicao foi enviada a moderacao.")
+     e sincroniza o estado local no mapa e no historico.
+   - Tratamento de conflito HTTP 409 bloqueando imediatamente tentativas de
+     segundo voto na mesma ocorrencia.
+
+5. AUTENTICACAO SOB DEMANDA E PRIVACIDADE LGPD (AuthScreen & AuthService)
+   - Tela "Acesso Cidadao" com duas abas: "Entrar" e "Criar Conta".
+   - Cadastro enxuto em conformidade com a LGPD: solicita APENAS Nome completo,
+     E-mail e Senha (com confirmacao de senha) — sem CPF, telefone ou endereco.
+   - Checklist interativo em tempo real dos requisitos de senha forte no cadastro:
+       * Minimo de 8 caracteres (maximo 128)
+       * Pelo menos uma letra maiuscula
+       * Pelo menos uma letra minuscula
+       * Pelo menos um caractere especial (ex: @, #, !, _)
+   - Retrocompatibilidade no login: contas criadas anteriormente com senhas de
+     6+ caracteres continuam podendo acessar normalmente.
+   - Persistencia criptografada da sessao via FlutterSecureStorage (Android Keystore).
+   - Sincronizacao silenciosa com GET /auth/me na abertura do app e tratamento
+     global de HTTP 401 (limpeza imediata da sessao, limpeza de meuVoto no mapa
+     e redirecionamento ao login).
+
+6. MENU LATERAL E DIALOGO SOBRE (AppDrawer)
+   - Cabecalho dinamico:
+       * Visitante: logo tematica do EcoMapeia, "Modo Visitante" e botao
+         "Entrar ou Criar Conta".
+       * Logado: avatar com iniciais, nome completo e e-mail do cidadao.
+   - Navegacao para:
+       * Mapa de Focos
+       * Minha Conta (perfil e historico de denuncias)
+       * Ajuda e Categorias
+       * Contatos Uteis
+       * Sobre o EcoMapeia (Versao 1.0 — apresentacao institucional sobre Cidadania
+         Digital, VGI, ABNT NBR 10.004, PNRS e Saude Unica em ambientes urbanos)
+       * Sair da conta (apenas quando logado, com dialogo de confirmacao)
+
+7. PERFIL E HISTORICO DE DENUNCIAS (ContaScreen)
+   - Card superior com avatar (iniciais), nome, e-mail e botao "Sair".
+   - Lista "Minhas Denuncias" carregada via GET /ocorrencias/minhas com suporte a
+     puxar para atualizar (RefreshIndicator), miniatura da foto S3 (com fallback
+     para icone da categoria), status de coleta e abertura do sheet de detalhes.
+   - Estado vazio orientativo e tratamento de erro com botao "Tentar novamente".
+
+8. GUIA EDUCATIVO DE RESIDUOS E SAUDE UNICA (AjudaScreen)
+   - Card introdutorio sobre Zeladoria Urbana e Saude Unica.
+   - Cards expansiveis (ExpansionTile) para cada uma das 5 categorias oficiais
+     detalhando: O que inclui, Como diferenciar, Riscos ambientais e a saude
+     publica, Impacto na saude ocupacional (garis e catadores) e Orientacao de
+     descarte adequado, com selo "Alto Risco" para BIOLOGICO e ELETRONICO.
+   - Card "Boas praticas ao denunciar" (privacidade na foto, GPS local e selecao
+     do residuo predominante).
+
+9. CONTATOS UTEIS E CANAIS PUBLICOS (ContatosScreen)
+   - Canais Publicos de Zeladoria Urbana:
+       * Central de Atendimento 156 (ligar direto via tel:156 ou copiar numero)
+       * Secretaria Municipal de Servicos Publicos (acionamento via 156)
+       * Vigilancia Sanitaria e Controle de Zoonoses (acionamento via 156)
+       * Pontos de Entrega Voluntaria / Logistica Reversa (Art. 33 da PNRS)
+   - Contato e Suporte do Aplicativo (EcoMapeia 1.0 - contato@ecomapeia.com.br)
+     com envio via mailto: e fallback automatico para copia na area de transferencia.
+
+10. IDENTIDADE VISUAL TEMATICA
+    - Logo personalizada do EcoMapeia (pino branco de geolocalizacao integrado a
+      folha ecologica sobre fundo verde floresta #185A1C).
+    - Icones gerados em todas as densidades Android (mipmap-mdpi a mipmap-xxxhdpi),
+      icone adaptativo Android 8+ (mipmap-anydpi-v26) e asset interno exibido no
+      AppDrawer e no dialogo "Sobre o EcoMapeia".
+
+11. CONTRATO DE API REST CONSUMIDO (UTF-8)
+    - Base URL: http://18.217.178.170:8000
+    - Decodificacao obrigatoria via utf8.decode(response.bodyBytes)
+    - Endpoints:
+        * POST /auth/cadastro
+        * POST /auth/login
+        * GET  /auth/me
+        * GET  /ocorrencias
+        * GET  /ocorrencias/minhas
+        * POST /ocorrencias (multipart/form-data)
+        * POST /ocorrencias/{id}/validacao
+
+--------------------------------------------------------------------------------
+PARTE 2 - TUDO O QUE FOI ATUALIZADO
+--------------------------------------------------------------------------------
+
+[ATUALIZACAO 1 - ORGANIZACAO PROFISSIONAL, ESCOPO URBANO GERAL E VERSAO 1.0]
+- Identidade do app atualizada para "EcoMapeia 1.0" (AndroidManifest, AppBar,
+  MaterialApp, aba Sobre e nome do arquivo APK: EcoMapeia-1.0.apk).
+- Textos institucionais e da aba "Sobre o EcoMapeia" atualizados para destacar a
+  atuacao em ambientes urbanos de forma geral, sem restringir a uma cidade.
+- Reorganizacao profissional do repositorio local e GitHub:
+    * Criacao de README.md completo na raiz e README.md tecnico no modulo Flutter.
+    * Organizacao de documentos e apresentacao em docs/ e artefatos em releases/.
+    * Criacao de .gitignore na raiz e remocao segura de chave-tcc.pem do controle
+      de versao do GitHub (mantendo o arquivo local intacto na maquina).
+
+[ATUALIZACAO 2 - NOVO IPV4 DA API EC2 (05/12/2026)]
+- Endereco base da API atualizado para http://18.217.178.170:8000 em
+  lib/config/api_config.dart, testes e documentacao tecnica.
+
+[ATUALIZACAO 3 - AUDITORIA E HARDENING DE SEGURANCA OWASP MASVS (05/12/2026)]
+- Armazenamento Criptografado (MASVS-STORAGE):
+    * Sessao JWT migrada do SharedPreferences (texto puro) para
+      FlutterSecureStorage (^11.2.0, Android Keystore AES-GCM), com expurgo
+      automatico de chaves legadas.
+- Validacao Centralizada (lib/utils/seguranca_validators.dart):
+    * Limites e sanitizacao de nome (3-120), e-mail (<= 180, lowercase) e senha
+      (<= 128), alem de mascaramento de erros HTTP >= 500, SQL e stack traces.
+- Integridade de GPS e Upload Seguro:
+    * Bloqueio de Fake GPS (position.isMocked == true) e de coordenadas (0.0, 0.0)
+      ou fora de faixa.
+    * Validacao fisica de imagem antes do envio (existencia, > 0 B, <= 5 MB e
+      extensoes .jpg, .jpeg, .png, .webp), whitelist de categorias e maxLength 255.
+- Guardas Client-Side, Protecao contra Double-Tap e Hardening Android:
+    * Campos de senha com obscureText: true, enableSuggestions: false e
+      autocorrect: false.
+    * Limpeza imediata de estado sensivel em memoria em logout ou HTTP 401.
+    * android:allowBackup="false" e android:fullBackupContent="false".
+    * Whitelist de esquemas tel: e mailto: no url_launcher e validacao de URLs S3.
+
+[ATUALIZACAO 4 - SENHA FORTE, EVOLUCAO CIDADA E SUITE DE TESTES]
+- Politica de senha forte no cadastro (8+ chars, maiuscula, minuscula e especial)
+  com checklist dinamico e retrocompatibilidade no login.
+- Suite dedicada test/security_test.dart somada a test/ocorrencia_service_test.dart
+  e test/widget_test.dart, com 0 avisos no flutter analyze.
+================================================================================

@@ -6,13 +6,13 @@ tags:
   - evolucao
   - tcc
 setor: diario-e-tcc
-atualizado_em: 2026-12-04
+atualizado_em: 2026-12-05
 ---
 
 # Registro de Decisões e Evolução (Log)
 
 Voltar ao índice: [[00 - EcoMapeia (MOC)]]
-Notas diárias vinculadas: [[2026-11-28]] • [[2026-12-04]]
+Notas diárias vinculadas: [[2026-11-28]] • [[2026-12-04]] • [[2026-12-05]]
 
 ---
 
@@ -58,13 +58,20 @@ Notas diárias vinculadas: [[2026-11-28]] • [[2026-12-04]]
 
 9. **Política de Senha Forte no Cadastro com Retrocompatibilidade no Login (04/12/2026)**
    - *Contexto*: Fortalecimento da criação de novas contas sem bloquear usuários já cadastrados anteriormente.
-   - *Decisão*: Aplicar `AuthScreen.validarSenhaCadastro` exclusivamente na aba **Criar Conta** (mínimo 8 caracteres + maiúscula + minúscula + caractere especial, com checklist dinâmico em tempo real), mantendo na aba **Entrar** apenas validação de preenchimento não vazio.
+   - *Decisão*: Aplicar `AuthScreen.validarSenhaCadastro` exclusivamente na aba **Criar Conta** (mínimo 8 caracteres + maiúscula + minúscula + caractere especial, com checklist dinâmico em tempo real), mantendo na aba **Entrar** validação compatível com contas legadas.
+
+10. **Auditoria e Hardening AppSec / OWASP MASVS (05/12/2026)**
+    - *Contexto*: Auditoria completa de segurança em 6 domínios (armazenamento local, autenticação, guardas de acesso, integridade de GPS/upload, validação anti-spam/anti-viés e Android/rede).
+    - *Decisões*:
+      - Migrar a persistência da sessão JWT de `SharedPreferences` (texto puro) para `FlutterSecureStorage` (Android Keystore AES-GCM), expurgando chaves legadas automaticamente.
+      - Centralizar sanitização e validações em `SegurancaValidators` (`lib/utils/seguranca_validators.dart`), bloqueando Fake GPS (`position.isMocked == true`), coordenadas `(0.0, 0.0)` ou fora de faixa, imagens `> 5 MB` ou fora de `.jpg/.jpeg/.png/.webp`, URLs maliciosas e vazamento de stack traces/SQL em erros do servidor.
+      - Desativar backup de dados locais no Android (`android:allowBackup="false"`, `android:fullBackupContent="false"`) e criar a suíte dedicada `test/security_test.dart` (ver [[Auditoria de Seguranca (OWASP MASVS)]]).
 
 ---
 
 ## Próximos Passos do TCC
 
-- [ ] Confirmar servidor da AWS EC2 online (`http://18.191.141.97:8000/ocorrencias`).
+- [ ] Confirmar servidor da AWS EC2 online (`http://18.217.178.170:8000/ocorrencias`).
 - [ ] Rodar `flutter run` no aparelho físico Android conectado via USB.
 - [ ] Executar o roteiro de validação em campo em [[Runbook - Executar, Depurar e Validar no Celular]].
 - [ ] Coletar capturas de tela (Figuras do Capítulo 5 do TCC: mapa principal, formulário da regra dos 3 cliques e detalhes com foto do S3).

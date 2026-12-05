@@ -5,6 +5,7 @@ import '../models/ocorrencia_model.dart';
 import '../models/usuario_model.dart';
 import '../services/auth_service.dart';
 import '../services/ocorrencia_service.dart';
+import '../utils/seguranca_validators.dart';
 import '../widgets/detalhes_ocorrencia_sheet.dart';
 import 'auth_screen.dart';
 
@@ -36,6 +37,23 @@ class _ContaScreenState extends State<ContaScreen> {
   @override
   void initState() {
     super.initState();
+    final String? token = widget.authService.token;
+    if (!widget.authService.isLoggedIn || token == null || token.trim().isEmpty) {
+      _carregando = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<bool>(
+            builder: (_) => AuthScreen(
+              authService: widget.authService,
+              mensagemContexto:
+                  'Entre na sua conta para visualizar suas denúncias.',
+            ),
+          ),
+        );
+      });
+      return;
+    }
     _carregarMinhasDenuncias();
   }
 
@@ -167,8 +185,14 @@ class _ContaScreenState extends State<ContaScreen> {
             }
             widget.onOcorrenciaAtualizada?.call(atualizada);
           },
-          onSessaoExpirada: () {
+          onSessaoExpirada: () async {
+            if (widget.onLogoutRealizado != null) {
+              await widget.onLogoutRealizado!();
+            }
             if (!mounted) return;
+            setState(() {
+              _minhasDenuncias = const <OcorrenciaModel>[];
+            });
             Navigator.of(context).pushReplacement(
               MaterialPageRoute<bool>(
                 builder: (_) => AuthScreen(
@@ -436,8 +460,9 @@ class _CardMinhaDenunciaItem extends StatelessWidget {
     final CategoriaResiduo categoria = CategoriasResiduos.obterPorCodigo(
       ocorrencia.categoriaResiduo,
     );
-    final String? primeiraFoto =
-        ocorrencia.fotos.isNotEmpty ? ocorrencia.fotos.first : null;
+    final String? primeiraFoto = ocorrencia.fotos
+        .where(SegurancaValidators.urlImagemRemotaSegura)
+        .firstOrNull;
 
     return Material(
       color: Colors.white,

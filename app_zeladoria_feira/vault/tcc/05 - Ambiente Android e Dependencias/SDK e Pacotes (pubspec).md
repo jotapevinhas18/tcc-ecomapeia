@@ -7,7 +7,7 @@ tags:
   - dependencias
 setor: ambiente-e-dependencias
 arquivo_fonte: app_zeladoria_feira/pubspec.yaml
-atualizado_em: 2026-12-04
+atualizado_em: 2026-12-05
 ---
 
 # SDK e Pacotes (`pubspec.yaml`)
@@ -41,7 +41,8 @@ Voltar ao índice: [[00 - EcoMapeia (MOC)]]
 | `geolocator` | `^14.1.2` | Verificação de serviço GPS, permissões e `getCurrentPosition` |
 | `image_picker` | `^1.2.4` | Captura de imagem via câmera nativa (`ImageSource.camera`) |
 | `http` | `^1.6.0` | `Client`, `MultipartRequest`, `MultipartFile`, `MediaType` e `MockClient` |
-| `shared_preferences` | `^2.5.6` | Persistência local da sessão (`access_token`, `id_usuario`, `nome`, `email`) |
+| `flutter_secure_storage` | `^11.2.0` | Armazenamento criptografado da sessão JWT no Android Keystore (AES-GCM) |
+| `shared_preferences` | `^2.5.6` | Mantido para expurgo automático de chaves legadas em texto puro |
 | `url_launcher` | `^6.3.3` | Abertura segura de discador telefônico (`tel:`) e cliente de e-mail (`mailto:`) |
 
 ### `dev_dependencies`

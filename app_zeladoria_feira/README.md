@@ -1,17 +1,24 @@
-# app_zeladoria_feira
+# EcoMapeia 1.0 — Aplicativo Móvel (Flutter)
 
-A new Flutter project.
+Módulo mobile em **Flutter (Dart)** do projeto **EcoMapeia**, voltado ao mapeamento colaborativo, educação ambiental e validação comunitária de focos de descarte irregular de resíduos sólidos em ambientes urbanos.
 
-## Getting Started
+Para a visão arquitetural completa, estrutura do repositório e diretrizes de segurança, consulte o [README principal na raiz do projeto](../README.md).
 
-This project is a starting point for a Flutter application.
+## Estrutura de Código (`lib/`)
 
-A few resources to get you started if this is your first Flutter project:
+- `config/api_config.dart` — Configuração centralizada de endpoints e *timeout* HTTP.
+- `constants/categorias_residuos.dart` — Categorias da ABNT NBR 10.004, cores, ícones e conteúdo educativo.
+- `models/` — Modelos imutáveis (`OcorrenciaModel`, `UsuarioModel`) com parsing defensivo.
+- `services/` — `AuthService` (`FlutterSecureStorage`) e `OcorrenciaService` (JWT Bearer, `MultipartRequest`, tratamento `401`/`409`).
+- `utils/seguranca_validators.dart` — Validação de entrada, bloqueio de *Fake GPS*, limites de upload (`<= 5 MB`) e sanitização.
+- `screens/` — `MapaPrincipalScreen`, `AuthScreen`, `ContaScreen`, `AjudaScreen` e `ContatosScreen`.
+- `widgets/` — `AppDrawer`, `NovaDenunciaSheet` e `DetalhesOcorrenciaSheet`.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Comandos Rápidos
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --release --build-name=1.0 --build-number=1
+```

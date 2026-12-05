@@ -9,7 +9,7 @@ setor: ambiente-e-dependencias
 arquivos_fonte:
   - app_zeladoria_feira/android/app/src/main/AndroidManifest.xml
   - app_zeladoria_feira/android/app/build.gradle.kts
-atualizado_em: 2026-12-04
+atualizado_em: 2026-12-05
 ---
 
 # Configuração Android e Permissões
@@ -30,7 +30,8 @@ Arquivo: `app_zeladoria_feira/android/app/src/main/AndroidManifest.xml`
 ### Atributos da Tag `<application>` e Ícone Temático
 - `android:label="EcoMapeia Feira"`
 - `android:icon="@mipmap/ic_launcher"` e `android:roundIcon="@mipmap/ic_launcher_round"` — Logo temática personalizada (pino branco de geolocalização integrado a folha ecológica sobre fundo verde `#185A1C`) gerada em todas as densidades `mipmap-*`, com ícone adaptativo Android 8+ em `mipmap-anydpi-v26/` e asset `assets/icon/ecomapeia_logo.png`.
-- `android:usesCleartextTraffic="true"` — **Obrigatório** para que o Android permita requisições HTTP sem HTTPS para `http://18.191.141.97:8000`.
+- `android:allowBackup="false"` e `android:fullBackupContent="false"` — **Hardening MASVS-STORAGE**: impede extração de dados locais e artefatos de sessão via `adb backup` ou backup em nuvem não autorizado.
+- `android:usesCleartextTraffic="true"` — Mantido exclusivamente porque a API atual na AWS EC2 (`http://18.217.178.170:8000`) opera em HTTP puro; registrado como pendência crítica de infraestrutura em [[Auditoria de Seguranca (OWASP MASVS)]].
 - `<queries>` declarando intents `tel` (`VIEW`/`DIAL`) e `mailto` (`SENDTO`) para funcionamento do `url_launcher` no Android 11+.
 
 ---

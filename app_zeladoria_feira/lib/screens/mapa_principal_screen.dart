@@ -11,6 +11,7 @@ import '../constants/categorias_residuos.dart';
 import '../models/ocorrencia_model.dart';
 import '../services/auth_service.dart';
 import '../services/ocorrencia_service.dart';
+import '../utils/seguranca_validators.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/detalhes_ocorrencia_sheet.dart';
 import '../widgets/nova_denuncia_sheet.dart';
@@ -25,18 +26,22 @@ class MapaPrincipalScreen extends StatefulWidget {
     this.ocorrenciaService,
     this.authService,
     this.validarSessaoNoServidor = true,
+    this.obterPosicaoGpsOverride,
+    this.capturarFotoCameraOverride,
   });
 
   final OcorrenciaService? ocorrenciaService;
   final AuthService? authService;
   final bool validarSessaoNoServidor;
+  final Future<Position> Function()? obterPosicaoGpsOverride;
+  final Future<XFile?> Function()? capturarFotoCameraOverride;
 
   @override
   State<MapaPrincipalScreen> createState() => _MapaPrincipalScreenState();
 }
 
 class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
-  static const LatLng _centroFeiraDeSantana = LatLng(-12.2564, -38.9560);
+  static const LatLng _centroUrbanoInicial = LatLng(-12.2564, -38.9560);
   static const double _zoomInicial = 13.5;
 
   final MapController _mapController = MapController();
@@ -101,6 +106,7 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
     } on OcorrenciaApiException catch (e) {
       if (e.isNaoAutorizado && _authService.isLoggedIn) {
         await _authService.logout();
+        _limparEstadoSensivelEmMemoria();
         if (!mounted) return;
         setState(() {
           _carregandoOcorrencias = false;
@@ -145,14 +151,33 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
     return false;
   }
 
+  void _limparEstadoSensivelEmMemoria() {
+    if (!mounted) return;
+    setState(() {
+      _posicaoUsuario = null;
+      _ocorrencias = _ocorrencias
+          .map((OcorrenciaModel item) => item.copyWith(limparMeuVoto: true))
+          .toList();
+    });
+  }
+
   Future<void> _abrirMinhaConta() async {
+    if (!_authService.isLoggedIn) {
+      await _abrirTelaAuth(
+        mensagemContexto: 'Entre na sua conta para acessar suas denúncias.',
+      );
+      return;
+    }
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => ContaScreen(
           authService: _authService,
           ocorrenciaService: _ocorrenciaService,
           onOcorrenciaAtualizada: _sincronizarOcorrenciaLocal,
-          onLogoutRealizado: _carregarOcorrencias,
+          onLogoutRealizado: () async {
+            _limparEstadoSensivelEmMemoria();
+            await _carregarOcorrencias();
+          },
         ),
       ),
     );
@@ -172,6 +197,7 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
 
   Future<void> _realizarLogoutDrawer() async {
     await _authService.logout();
+    _limparEstadoSensivelEmMemoria();
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -199,55 +225,75 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
 
   Future<LatLng?> _obterLocalizacaoAtual() async {
     try {
-      final bool gpsAtivo = await Geolocator.isLocationServiceEnabled();
-      if (!gpsAtivo) {
-        if (mounted) {
-          _exibirSnackBarErro(
-            'O GPS está desativado. Ative a localização do aparelho para continuar.',
-            acao: SnackBarAction(
-              label: 'Configurar',
-              textColor: Colors.white,
-              onPressed: Geolocator.openLocationSettings,
-            ),
-          );
+      final Position posicao;
+      if (widget.obterPosicaoGpsOverride != null) {
+        posicao = await widget.obterPosicaoGpsOverride!();
+      } else {
+        final bool gpsAtivo = await Geolocator.isLocationServiceEnabled();
+        if (!gpsAtivo) {
+          if (mounted) {
+            _exibirSnackBarErro(
+              'O GPS está desativado. Ative a localização do aparelho para continuar.',
+              acao: SnackBarAction(
+                label: 'Configurar',
+                textColor: Colors.white,
+                onPressed: Geolocator.openLocationSettings,
+              ),
+            );
+          }
+          return null;
         }
-        return null;
-      }
 
-      LocationPermission permissao = await Geolocator.checkPermission();
-      if (permissao == LocationPermission.denied) {
-        permissao = await Geolocator.requestPermission();
-      }
-
-      if (permissao == LocationPermission.denied) {
-        if (mounted) {
-          _exibirSnackBarErro(
-            'Permissão de localização negada. Autorize o acesso ao GPS para registrar ou centralizar sua posição.',
-          );
+        LocationPermission permissao = await Geolocator.checkPermission();
+        if (permissao == LocationPermission.denied) {
+          permissao = await Geolocator.requestPermission();
         }
-        return null;
-      }
 
-      if (permissao == LocationPermission.deniedForever) {
-        if (mounted) {
-          _exibirSnackBarErro(
-            'Permissão de localização bloqueada nas configurações do sistema.',
-            acao: SnackBarAction(
-              label: 'Abrir ajustes',
-              textColor: Colors.white,
-              onPressed: Geolocator.openAppSettings,
-            ),
-          );
+        if (permissao == LocationPermission.denied) {
+          if (mounted) {
+            _exibirSnackBarErro(
+              'Permissão de localização negada. Autorize o acesso ao GPS para registrar ou centralizar sua posição.',
+            );
+          }
+          return null;
         }
-        return null;
+
+        if (permissao == LocationPermission.deniedForever) {
+          if (mounted) {
+            _exibirSnackBarErro(
+              'Permissão de localização bloqueada nas configurações do sistema.',
+              acao: SnackBarAction(
+                label: 'Abrir ajustes',
+                textColor: Colors.white,
+                onPressed: Geolocator.openAppSettings,
+              ),
+            );
+          }
+          return null;
+        }
+
+        posicao = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 15),
+          ),
+        );
       }
 
-      final Position posicao = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 15),
-        ),
+      final String? erroIntegridadeGps = SegurancaValidators.validarPosicaoGps(
+        latitude: posicao.latitude,
+        longitude: posicao.longitude,
+        isMocked: posicao.isMocked,
       );
+      if (erroIntegridadeGps != null) {
+        if (mounted) {
+          setState(() {
+            _posicaoUsuario = null;
+          });
+          _exibirSnackBarErro(erroIntegridadeGps);
+        }
+        return null;
+      }
 
       final LatLng ponto = LatLng(posicao.latitude, posicao.longitude);
       if (mounted) {
@@ -318,15 +364,22 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
 
       XFile? fotoCapturada;
       try {
-        fotoCapturada = await _imagePicker.pickImage(
-          source: ImageSource.camera,
-          imageQuality: 70,
-          maxWidth: 1600,
-        );
+        fotoCapturada = widget.capturarFotoCameraOverride != null
+            ? await widget.capturarFotoCameraOverride!()
+            : await _imagePicker.pickImage(
+                source: ImageSource.camera,
+                imageQuality: 70,
+                maxWidth: 1600,
+              );
       } on PlatformException {
         if (mounted) {
           _exibirSnackBarErro(
             'Não foi possível abrir a câmera. Verifique a permissão de câmera do aplicativo.',
+            acao: SnackBarAction(
+              label: 'Abrir ajustes',
+              textColor: Colors.white,
+              onPressed: Geolocator.openAppSettings,
+            ),
           );
         }
         return;
@@ -357,6 +410,7 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
 
       if (resultado == ResultadoNovaDenuncia.sessaoExpirada) {
         await _authService.logout();
+        _limparEstadoSensivelEmMemoria();
         if (!mounted) return;
         await _carregarOcorrencias();
         if (!mounted) return;
@@ -407,6 +461,7 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
           ocorrenciaService: _ocorrenciaService,
           onOcorrenciaAtualizada: _sincronizarOcorrenciaLocal,
           onSessaoExpirada: () {
+            _limparEstadoSensivelEmMemoria();
             _carregarOcorrencias();
             _abrirTelaAuth(
               mensagemContexto: 'Sua sessão expirou. Faça login novamente.',
@@ -524,7 +579,14 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
   }
 
   List<Marker> _construirMarcadoresOcorrencias() {
-    return _ocorrencias.map((OcorrenciaModel ocorrencia) {
+    return _ocorrencias
+        .where(
+          (OcorrenciaModel ocorrencia) => SegurancaValidators.coordenadasValidas(
+            ocorrencia.latitude,
+            ocorrencia.longitude,
+          ),
+        )
+        .map((OcorrenciaModel ocorrencia) {
       final CategoriaResiduo categoria = CategoriasResiduos.obterPorCodigo(
         ocorrencia.categoriaResiduo,
       );
@@ -578,7 +640,7 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
         backgroundColor: const Color(0xFF1B5E20),
         foregroundColor: Colors.white,
         title: const Text(
-          'EcoMapeia • Feira de Santana',
+          'EcoMapeia 1.0',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
         actions: <Widget>[
@@ -599,7 +661,7 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
           FlutterMap(
             mapController: _mapController,
             options: const MapOptions(
-              initialCenter: _centroFeiraDeSantana,
+              initialCenter: _centroUrbanoInicial,
               initialZoom: _zoomInicial,
             ),
             children: <Widget>[

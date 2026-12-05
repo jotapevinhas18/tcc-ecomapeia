@@ -4,6 +4,7 @@ import '../constants/categorias_residuos.dart';
 import '../models/ocorrencia_model.dart';
 import '../services/auth_service.dart';
 import '../services/ocorrencia_service.dart';
+import '../utils/seguranca_validators.dart';
 
 class DetalhesOcorrenciaSheet extends StatefulWidget {
   const DetalhesOcorrenciaSheet({
@@ -132,6 +133,9 @@ class _DetalhesOcorrenciaSheetState extends State<DetalhesOcorrenciaSheet> {
       listenable: widget.authService,
       builder: (BuildContext context, _) {
         final bool usuarioLogado = widget.authService.isLoggedIn;
+        final List<String> fotosSeguras = _ocorrenciaAtual.fotos
+            .where(SegurancaValidators.urlImagemRemotaSegura)
+            .toList();
 
         return SafeArea(
           top: false,
@@ -297,7 +301,7 @@ class _DetalhesOcorrenciaSheetState extends State<DetalhesOcorrenciaSheet> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                if (_ocorrenciaAtual.fotos.isEmpty)
+                if (fotosSeguras.isEmpty)
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(
@@ -331,10 +335,10 @@ class _DetalhesOcorrenciaSheetState extends State<DetalhesOcorrenciaSheet> {
                     height: 152,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      itemCount: _ocorrenciaAtual.fotos.length,
+                      itemCount: fotosSeguras.length,
                       separatorBuilder: (_, _) => const SizedBox(width: 12),
                       itemBuilder: (BuildContext context, int index) {
-                        final String urlFoto = _ocorrenciaAtual.fotos[index];
+                        final String urlFoto = fotosSeguras[index];
                         return _MiniaturaFotoS3(
                           url: urlFoto,
                           onTap: () => _abrirFotoTelaCheia(context, urlFoto),
@@ -503,6 +507,7 @@ class _DetalhesOcorrenciaSheetState extends State<DetalhesOcorrenciaSheet> {
   }
 
   void _abrirFotoTelaCheia(BuildContext context, String url) {
+    if (!SegurancaValidators.urlImagemRemotaSegura(url)) return;
     showDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) {

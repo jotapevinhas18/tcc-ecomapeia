@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -56,6 +57,7 @@ class _FakeOcorrenciaService extends OcorrenciaService {
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
   });
 
   testWidgets(
@@ -80,7 +82,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('EcoMapeia • Feira de Santana'), findsOneWidget);
+      expect(find.text('EcoMapeia 1.0'), findsOneWidget);
       expect(find.text('Denunciar Foco'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Open navigation menu'));
@@ -139,9 +141,9 @@ void main() {
       );
       expect(find.text('Ajude a manter o mapa atualizado'), findsNothing);
 
-      SharedPreferences.setMockInitialValues(<String, Object>{
+      FlutterSecureStorage.setMockInitialValues(<String, String>{
         'access_token': 'jwt_valido',
-        'id_usuario': 2,
+        'id_usuario': '2',
         'nome': 'Maria Silva',
         'email': 'maria@email.com',
       });
@@ -239,12 +241,12 @@ void main() {
     expect(find.text('Boas práticas ao denunciar'), findsOneWidget);
 
     await tester.pumpWidget(const MaterialApp(home: ContatosScreen()));
-    expect(find.text('Fala Feira 156'), findsOneWidget);
-    expect(find.text('contato@ecomapeia.feira.br'), findsOneWidget);
+    expect(find.text('Central de Atendimento 156'), findsOneWidget);
+    expect(find.text('contato@ecomapeia.com.br'), findsOneWidget);
 
-    SharedPreferences.setMockInitialValues(<String, Object>{
+    FlutterSecureStorage.setMockInitialValues(<String, String>{
       'access_token': 'jwt_conta',
-      'id_usuario': 4,
+      'id_usuario': '4',
       'nome': 'João Feira',
       'email': 'joao@email.com',
     });

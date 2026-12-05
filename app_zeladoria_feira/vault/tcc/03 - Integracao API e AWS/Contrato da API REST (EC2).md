@@ -6,7 +6,7 @@ tags:
   - jwt
   - aws
 setor: integracao-aws
-base_url: http://18.191.141.97:8000
+base_url: http://18.217.178.170:8000
 atualizado_em: 2026-12-04
 ---
 
@@ -14,7 +14,7 @@ atualizado_em: 2026-12-04
 
 Voltar ao índice: [[00 - EcoMapeia (MOC)]]
 
-- **Base URL**: `http://18.191.141.97:8000` (`lib/config/api_config.dart`, timeout `20s`)
+- **Base URL**: `http://18.217.178.170:8000` (`lib/config/api_config.dart`, timeout `20s`)
 - **Encoding**: todas as respostas decodificadas com `utf8.decode(response.bodyBytes)`
 - **Autenticação**: header `Authorization: Bearer <token>` nas rotas autenticadas
 - **Expiração (`HTTP 401`)**: limpa sessão local (`SharedPreferences`), exibe `SnackBar` amigável e redireciona para `AuthScreen`

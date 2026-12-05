@@ -1,3 +1,5 @@
+import '../utils/seguranca_validators.dart';
+
 class UsuarioModel {
   const UsuarioModel({
     required this.idUsuario,
@@ -12,8 +14,12 @@ class UsuarioModel {
   factory UsuarioModel.fromJson(Map<String, dynamic> json) {
     return UsuarioModel(
       idUsuario: _parseInt(json['id_usuario']),
-      nome: (json['nome']?.toString() ?? '').trim(),
-      email: (json['email']?.toString() ?? '').trim(),
+      nome: SegurancaValidators.sanitizarLinhaUnica(
+        json['nome']?.toString() ?? '',
+      ),
+      email: SegurancaValidators.normalizarEmail(
+        json['email']?.toString() ?? '',
+      ),
     );
   }
 
@@ -44,7 +50,7 @@ class UsuarioModel {
 
   static int _parseInt(dynamic value) {
     if (value is int) return value;
-    if (value is num) return value.toInt();
+    if (value is num && value.isFinite) return value.toInt();
     if (value is String) return int.tryParse(value.trim()) ?? 0;
     return 0;
   }

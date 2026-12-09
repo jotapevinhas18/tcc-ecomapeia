@@ -6,13 +6,14 @@ Para a visão arquitetural completa, estrutura do repositório e diretrizes de s
 
 ## Estrutura de Código (`lib/`)
 
+- `main.dart` — Ponto de entrada e gate inicial de onboarding (`SobreOnboardingScreen` → `EcoMapeiaShellScreen`).
 - `config/api_config.dart` — Configuração centralizada de endpoints e *timeout* HTTP.
-- `constants/categorias_residuos.dart` — Categorias da ABNT NBR 10.004, cores, ícones e conteúdo educativo.
+- `constants/categorias_residuos.dart` — Categorias da ABNT NBR 10.004, nomes curtos, cores, ícones e conteúdo educativo.
 - `models/` — Modelos imutáveis (`OcorrenciaModel`, `UsuarioModel`) com parsing defensivo.
-- `services/` — `AuthService` (`FlutterSecureStorage`) e `OcorrenciaService` (JWT Bearer, `MultipartRequest`, tratamento `401`/`409`).
+- `services/` — `AuthService` (`FlutterSecureStorage`), `OcorrenciaService` (JWT Bearer, `MultipartRequest`, tratamento `401`/`409`), `OnboardingService` e `ConfiguracoesService` (`SharedPreferences`).
 - `utils/seguranca_validators.dart` — Validação de entrada, bloqueio de *Fake GPS*, limites de upload (`<= 5 MB`) e sanitização.
-- `screens/` — `MapaPrincipalScreen`, `AuthScreen`, `ContaScreen`, `AjudaScreen` e `ContatosScreen`.
-- `widgets/` — `AppDrawer`, `NovaDenunciaSheet` e `DetalhesOcorrenciaSheet`.
+- `screens/` — `EcoMapeiaShellScreen` (4 abas em `screens/tabs/`: Início, Mapa, Histórico e Configurações), `SobreOnboardingScreen`, `AuthScreen`, `ContaScreen`, `AjudaScreen`, `ContatosScreen` e `MapaPrincipalScreen` (legada).
+- `widgets/` — `EcoHeaderCurvo` / `EcoMarcadorGota`, `NovaDenunciaSheet`, `DetalhesOcorrenciaSheet` e `AppDrawer`.
 
 ## Comandos Rápidos
 

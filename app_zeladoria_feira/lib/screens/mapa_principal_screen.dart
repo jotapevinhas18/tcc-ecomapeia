@@ -19,6 +19,7 @@ import 'ajuda_screen.dart';
 import 'auth_screen.dart';
 import 'conta_screen.dart';
 import 'contatos_screen.dart';
+import 'sobre_onboarding_screen.dart';
 
 class MapaPrincipalScreen extends StatefulWidget {
   const MapaPrincipalScreen({
@@ -192,6 +193,14 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
   Future<void> _abrirContatos() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (_) => const ContatosScreen()),
+    );
+  }
+
+  Future<void> _abrirSobre() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const SobreOnboardingScreen(modoPrimeiroAcesso: false),
+      ),
     );
   }
 
@@ -634,6 +643,7 @@ class _MapaPrincipalScreenState extends State<MapaPrincipalScreen> {
         onAbrirMinhaConta: _abrirMinhaConta,
         onAbrirAjuda: _abrirAjuda,
         onAbrirContatos: _abrirContatos,
+        onAbrirSobre: _abrirSobre,
         onLogoutConfirmado: _realizarLogoutDrawer,
       ),
       appBar: AppBar(

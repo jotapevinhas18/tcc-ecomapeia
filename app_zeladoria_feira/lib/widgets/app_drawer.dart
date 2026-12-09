@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/usuario_model.dart';
+import '../screens/sobre_onboarding_screen.dart';
 import '../services/auth_service.dart';
 
 class AppDrawer extends StatelessWidget {
@@ -12,6 +13,7 @@ class AppDrawer extends StatelessWidget {
     required this.onAbrirAjuda,
     required this.onAbrirContatos,
     required this.onLogoutConfirmado,
+    this.onAbrirSobre,
   });
 
   final AuthService authService;
@@ -20,6 +22,7 @@ class AppDrawer extends StatelessWidget {
   final Future<void> Function() onAbrirAjuda;
   final Future<void> Function() onAbrirContatos;
   final Future<void> Function() onLogoutConfirmado;
+  final Future<void> Function()? onAbrirSobre;
 
   static const Color _corPrimaria = Color(0xFF1B5E20);
 
@@ -56,85 +59,17 @@ class AppDrawer extends StatelessWidget {
     }
   }
 
-  void _exibirDialogoSobre(BuildContext context) {
-    Navigator.of(context).pop();
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: Row(
-            children: <Widget>[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.asset(
-                  'assets/icon/ecomapeia_logo.png',
-                  width: 32,
-                  height: 32,
-                  errorBuilder: (_, _, _) => const Icon(
-                    Icons.eco_outlined,
-                    color: _corPrimaria,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      'Sobre o EcoMapeia',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      'Versão 1.0',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF64748B),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          content: const SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'O EcoMapeia é uma iniciativa de Cidadania Digital baseada em Informação Geográfica Voluntária (VGI), voltada ao monitoramento colaborativo de focos de descarte irregular de resíduos sólidos em ambientes urbanos.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Color(0xFF1E293B),
-                    height: 1.4,
-                  ),
-                ),
-                SizedBox(height: 12),
-                Text(
-                  'Por meio de georreferenciamento automático, registro fotográfico e classificação semiótica alinhada à ABNT NBR 10.004 e à Política Nacional de Resíduos Sólidos (Lei nº 12.305/2010), o aplicativo apoia a zeladoria em ambientes urbanos, a vigilância ambiental e a Saúde Única.',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    color: Color(0xFF475569),
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Fechar'),
-            ),
-          ],
-        );
-      },
+  Future<void> _abrirSobreAplicativo(BuildContext context) async {
+    final NavigatorState navigator = Navigator.of(context);
+    navigator.pop();
+    if (onAbrirSobre != null) {
+      await onAbrirSobre!();
+      return;
+    }
+    await navigator.push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const SobreOnboardingScreen(modoPrimeiroAcesso: false),
+      ),
     );
   }
 
@@ -223,7 +158,7 @@ class AppDrawer extends StatelessWidget {
                         color: Color(0xFF334155),
                       ),
                       title: const Text('Sobre o EcoMapeia'),
-                      onTap: () => _exibirDialogoSobre(context),
+                      onTap: () => _abrirSobreAplicativo(context),
                     ),
                   ],
                 ),

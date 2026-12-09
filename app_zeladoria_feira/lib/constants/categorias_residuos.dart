@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 class CategoriaResiduo {
   const CategoriaResiduo({
     required this.codigo,
+    required this.nomeCurto,
     required this.titulo,
     required this.subtitulo,
     required this.cor,
@@ -16,6 +17,7 @@ class CategoriaResiduo {
   });
 
   final String codigo;
+  final String nomeCurto;
   final String titulo;
   final String subtitulo;
   final Color cor;
@@ -33,6 +35,7 @@ class CategoriasResiduos {
 
   static const CategoriaResiduo biologico = CategoriaResiduo(
     codigo: 'BIOLOGICO',
+    nomeCurto: 'Perigoso',
     titulo: 'Risco Biológico / Hospitalar',
     subtitulo: 'Classe I - Perigosos',
     cor: Color(0xFFDC2626),
@@ -52,6 +55,7 @@ class CategoriasResiduos {
 
   static const CategoriaResiduo entulho = CategoriaResiduo(
     codigo: 'ENTULHO',
+    nomeCurto: 'Entulho',
     titulo: 'Entulho / Volumosos',
     subtitulo: 'Classe II B - Inertes',
     cor: Color(0xFFEA580C),
@@ -71,6 +75,7 @@ class CategoriasResiduos {
 
   static const CategoriaResiduo sucata = CategoriaResiduo(
     codigo: 'SUCATA',
+    nomeCurto: 'Sucata',
     titulo: 'Sucata Metálica / Veículo Abandonado',
     subtitulo: 'Foco de vetores / Metais',
     cor: Color(0xFF475569),
@@ -90,6 +95,7 @@ class CategoriasResiduos {
 
   static const CategoriaResiduo eletronico = CategoriaResiduo(
     codigo: 'ELETRONICO',
+    nomeCurto: 'Eletrônico',
     titulo: 'Lixo Eletrônico / Químico',
     subtitulo: 'Logística Reversa',
     cor: Color(0xFF7E22CE),
@@ -109,6 +115,7 @@ class CategoriasResiduos {
 
   static const CategoriaResiduo organico = CategoriaResiduo(
     codigo: 'ORGANICO',
+    nomeCurto: 'Orgânico',
     titulo: 'Orgânico / Domiciliar',
     subtitulo: 'Classe II A - Não Inertes',
     cor: Color(0xFF15803D),
@@ -145,6 +152,7 @@ class CategoriasResiduos {
     return _mapaPorCodigo[normalizado] ??
         CategoriaResiduo(
           codigo: normalizado.isEmpty ? 'OUTRO' : normalizado,
+          nomeCurto: normalizado.isEmpty ? 'Outro' : normalizado,
           titulo: normalizado.isEmpty
               ? 'Resíduo Não Especificado'
               : normalizado,

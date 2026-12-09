@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/mapa_principal_screen.dart';
+import 'screens/eco_mapeia_shell_screen.dart';
 import 'screens/sobre_onboarding_screen.dart';
 import 'services/onboarding_service.dart';
 
@@ -117,6 +117,6 @@ class _InicializadorEcoMapeiaState extends State<_InicializadorEcoMapeia> {
       );
     }
 
-    return widget.homeBuilder?.call(context) ?? const MapaPrincipalScreen();
+    return widget.homeBuilder?.call(context) ?? const EcoMapeiaShellScreen();
   }
 }
